@@ -65,7 +65,8 @@ export function useStartSession() {
   const { user } = useAuth()
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: (planWorkoutId: string) => startSession(planWorkoutId),
+    mutationFn: (input: { planWorkoutId: string; localDate?: string }) =>
+      startSession(input.planWorkoutId, input.localDate),
     onSuccess: async () => {
       await queryClient.invalidateQueries({
         queryKey: activeSessionQueryKey(user?.id),

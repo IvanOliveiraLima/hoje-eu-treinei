@@ -1,6 +1,7 @@
 import {
   Archive,
   ArrowLeft,
+  CalendarClock,
   ClipboardList,
   FileUp,
   LoaderCircle,
@@ -277,6 +278,17 @@ export function PlanDetailPage() {
           />
           {plan.versionNotes && (
             <p className="text-sm text-muted-foreground">{plan.versionNotes}</p>
+          )}
+          {plan.status === 'active' && (
+            <div>
+              <Link
+                to={`/treino-anterior?planId=${plan.id}`}
+                className={buttonVariants({ variant: 'outline' })}
+              >
+                <CalendarClock />
+                Registrar treino anterior
+              </Link>
+            </div>
           )}
 
           {plan.workouts.map((workout) => {

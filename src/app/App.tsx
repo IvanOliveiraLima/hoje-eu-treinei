@@ -7,14 +7,17 @@ import {
   PlansPage,
 } from '../features/plans/PlansPages'
 import { HistoryPage } from '../features/history/HistoryPage'
+import { RetroactiveWorkoutPage } from '../features/sessions/RetroactiveWorkoutPage'
 import { SessionPage } from '../features/sessions/SessionPage'
 import { AppLayout } from './AppLayout'
 import { HomePage } from './HomePage'
 import { Providers } from './providers'
+import { UpdatePrompt } from './UpdatePrompt'
 
 export function App() {
   return (
     <Providers>
+      <UpdatePrompt />
       <Routes>
         <Route element={<PublicOnlyRoute />}>
           <Route path="/login" element={<LoginPage />} />
@@ -28,6 +31,10 @@ export function App() {
             <Route path="/fichas/importar" element={<ImportPlanPage />} />
             <Route path="/fichas/:id" element={<PlanDetailPage />} />
             <Route path="/sessao/:id" element={<SessionPage />} />
+            <Route
+              path="/treino-anterior"
+              element={<RetroactiveWorkoutPage />}
+            />
             <Route path="/historico" element={<HistoryPage />} />
             <Route path="/historico/:id" element={<SessionPage />} />
             {/* Próximas etapas: /medidas, /atividades... */}

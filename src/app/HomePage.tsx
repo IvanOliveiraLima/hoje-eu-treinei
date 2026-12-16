@@ -215,6 +215,13 @@ export function HomePage() {
               <History />
               Histórico
             </Link>
+            <Link
+              to="/treino-anterior"
+              className={cn(buttonVariants({ variant: 'outline' }))}
+            >
+              <CalendarClock />
+              Registrar treino anterior
+            </Link>
           </CardContent>
         </Card>
       </section>

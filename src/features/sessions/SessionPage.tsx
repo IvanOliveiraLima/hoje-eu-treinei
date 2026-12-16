@@ -1,6 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query'
 import {
   ArrowLeft,
+  CalendarClock,
   Check,
   CloudOff,
   History,
@@ -52,6 +53,8 @@ import {
   formatClock,
   formatDecimal,
   formatDurationShort,
+  isRetroactiveSession,
+  neutralStartedAtIso,
   parseDecimalInput,
   parseIntegerInput,
   restRemainingSeconds,
@@ -577,6 +580,7 @@ function SessionEditor({
     initialDetail.perceivedEffort,
   )
   const [sessionNotes, setSessionNotes] = useState(initialDetail.notes ?? '')
+  const [durationMinutesText, setDurationMinutesText] = useState('60')
   const [finishedSummary, setFinishedSummary] = useState<{
     durationSeconds: number
     volumeKg: number
@@ -587,6 +591,9 @@ function SessionEditor({
   const [actionError, setActionError] = useState<string | null>(null)
 
   const elapsed = useElapsedSeconds(detail.startedAt, detail.finishedAt)
+  // Registro de um dia passado: sem relógio ao vivo nem timer de
+  // descanso, e os horários são realinhados para o dia do treino.
+  const retroactive = isRetroactiveSession(detail)
 
   const progress = useMemo(() => sessionProgress(detail.exercises), [detail])
   const volume = useMemo(
@@ -632,7 +639,11 @@ function SessionEditor({
         duration_seconds: values.durationSeconds,
         rir: values.rir,
         is_completed: isCompleted,
-        completed_at: isCompleted ? new Date().toISOString() : null,
+        completed_at: isCompleted
+          ? retroactive
+            ? neutralStartedAtIso(detail.localDate)
+            : new Date().toISOString()
+          : null,
       },
     })
     setSaveStates((current) => ({ ...current, [set.id]: status }))
@@ -656,10 +667,19 @@ function SessionEditor({
     patchSet(set.id, {
       ...values,
       isCompleted: nextCompleted,
-      completedAt: nextCompleted ? new Date().toISOString() : null,
+      completedAt: nextCompleted
+        ? retroactive
+          ? neutralStartedAtIso(detail.localDate)
+          : new Date().toISOString()
+        : null,
     })
     void persistSet(set, values, nextCompleted)
-    if (nextCompleted && exercise.restSeconds && exercise.restSeconds > 0) {
+    if (
+      nextCompleted &&
+      !retroactive &&
+      exercise.restSeconds &&
+      exercise.restSeconds > 0
+    ) {
       setRestTimer({
         endsAt: Date.now() + exercise.restSeconds * 1000,
         totalSeconds: exercise.restSeconds,
@@ -785,7 +805,16 @@ function SessionEditor({
 
   async function onFinish() {
     setActionError(null)
-    const finishedAt = new Date()
+    // Retroativo: início ao meio-dia do dia do treino e fim pela
+    // duração aproximada informada, para o histórico fazer sentido.
+    const retroactiveDurationMinutes =
+      parseIntegerInput(durationMinutesText) ?? 0
+    const startedAt = retroactive
+      ? new Date(neutralStartedAtIso(detail.localDate))
+      : new Date(detail.startedAt)
+    const finishedAt = retroactive
+      ? new Date(startedAt.getTime() + retroactiveDurationMinutes * 60_000)
+      : new Date()
     // Exercício com série concluída vira "done"; pulado continua pulado.
     const exercises = detail.exercises.map((exercise) => {
       if (exercise.status === 'skipped') return exercise
@@ -812,6 +841,7 @@ function SessionEditor({
       operation: 'update',
       payload: {
         status: 'completed',
+        ...(retroactive ? { started_at: startedAt.toISOString() } : {}),
         finished_at: finishedAt.toISOString(),
         perceived_effort: effort,
         notes: sessionNotes.trim() || null,
@@ -821,6 +851,7 @@ function SessionEditor({
       ...detail,
       exercises,
       status: 'completed',
+      startedAt: startedAt.toISOString(),
       finishedAt: finishedAt.toISOString(),
       perceivedEffort: effort,
       notes: sessionNotes.trim() || null,
@@ -830,9 +861,7 @@ function SessionEditor({
     setFinishedSummary({
       durationSeconds: Math.max(
         0,
-        Math.floor(
-          (finishedAt.getTime() - new Date(detail.startedAt).getTime()) / 1000,
-        ),
+        Math.floor((finishedAt.getTime() - startedAt.getTime()) / 1000),
       ),
       volumeKg: volume,
       doneExercises: exercises.filter((exercise) => exercise.status === 'done')
@@ -856,7 +885,12 @@ function SessionEditor({
       operation: 'update',
       payload: {
         status: 'cancelled',
-        finished_at: new Date().toISOString(),
+        ...(retroactive
+          ? { started_at: neutralStartedAtIso(detail.localDate) }
+          : {}),
+        finished_at: retroactive
+          ? neutralStartedAtIso(detail.localDate)
+          : new Date().toISOString(),
       },
     })
     await invalidateSessionQueries()
@@ -871,7 +905,9 @@ function SessionEditor({
             <span className="text-4xl" aria-hidden>
               💪
             </span>
-            <CardTitle className="text-2xl">Hoje eu treinei</CardTitle>
+            <CardTitle className="text-2xl">
+              {retroactive ? 'Treino registrado' : 'Hoje eu treinei'}
+            </CardTitle>
             <CardDescription>
               {detail.workoutCode ? `${detail.workoutCode} — ` : ''}
               {detail.workoutName} · {formatLocalDate(detail.localDate)}
@@ -948,14 +984,24 @@ function SessionEditor({
           {detail.workoutCode ? `${detail.workoutCode} — ` : ''}
           {detail.workoutName}
         </h1>
+        {retroactive && (
+          <p className="inline-flex w-fit items-center gap-1.5 rounded-full border border-primary/50 px-2.5 py-1 text-xs font-medium text-primary">
+            <CalendarClock className="size-3.5" />
+            Registro retroativo — treino de {formatLocalDate(detail.localDate)}
+          </p>
+        )}
         <p className="text-sm text-muted-foreground">
           {formatLocalDate(detail.localDate)} ·{' '}
           {readOnly
             ? detail.status === 'completed'
               ? 'concluído'
               : 'cancelado'
-            : 'em andamento'}{' '}
-          · {formatClock(elapsed)}
+            : 'em andamento'}
+          {retroactive
+            ? readOnly && elapsed > 0
+              ? ` · ${formatDurationShort(elapsed)}`
+              : ''
+            : ` · ${formatClock(elapsed)}`}
           {detail.perceivedEffort !== null
             ? ` · esforço ${detail.perceivedEffort}/10`
             : ''}
@@ -1053,8 +1099,10 @@ function SessionEditor({
                 <CardTitle>Finalizar treino</CardTitle>
                 <CardDescription>
                   {progress.done} de {progress.total} séries · volume{' '}
-                  {formatDecimal(Math.round(volume))} kg ·{' '}
-                  {formatDurationShort(elapsed)}
+                  {formatDecimal(Math.round(volume))} kg
+                  {retroactive
+                    ? ` · treino de ${formatLocalDate(detail.localDate)}`
+                    : ` · ${formatDurationShort(elapsed)}`}
                 </CardDescription>
               </CardHeader>
               <CardContent className="flex flex-col gap-4">
@@ -1083,6 +1131,22 @@ function SessionEditor({
                     ))}
                   </div>
                 </div>
+                {retroactive && (
+                  <label className="flex flex-col gap-1.5">
+                    <span className="text-sm font-medium">
+                      Duração aproximada do treino (minutos)
+                    </span>
+                    <Input
+                      className="h-12 max-w-32 text-center text-lg font-semibold"
+                      inputMode="numeric"
+                      value={durationMinutesText}
+                      onChange={(event) =>
+                        setDurationMinutesText(event.target.value)
+                      }
+                      aria-label="Duração aproximada em minutos"
+                    />
+                  </label>
+                )}
                 <Textarea
                   value={sessionNotes}
                   onChange={(event) => setSessionNotes(event.target.value)}
@@ -1097,7 +1161,9 @@ function SessionEditor({
                     className="min-h-12 flex-1"
                     onClick={() => void onFinish()}
                   >
-                    Confirmar: hoje eu treinei 💪
+                    {retroactive
+                      ? 'Confirmar registro 💪'
+                      : 'Confirmar: hoje eu treinei 💪'}
                   </Button>
                   <Button
                     variant="outline"

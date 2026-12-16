@@ -4,10 +4,11 @@ PWA pessoal de registro de treinos: guardar fichas, registrar cada sessão
 (carga, repetições e RIR por série), acompanhar histórico e evolução —
 direto do celular, na academia, inclusive sem internet.
 
-> **Status:** MVP em construção. Login/cadastro, fichas (lista, detalhe e
-> importação em JSON), sessão de treino com registro por série, histórico
-> e offline mínimo já funcionam; medidas e evolução com gráfico entram
-> nas próximas etapas.
+> **Status:** MVP em construção e publicado. Login/cadastro, fichas
+> (lista, detalhe e importação em JSON), sessão de treino com registro
+> por série (inclusive registro retroativo de um dia passado),
+> histórico, offline mínimo e aviso de nova versão do PWA já funcionam;
+> medidas e evolução com gráfico entram nas próximas etapas.
 
 ## Stack
 
@@ -98,6 +99,11 @@ supabase db push        # aplica as migrations
 - [x] PWA instalável com offline mínimo da sessão: reabrir a sessão ativa
       sem internet, editar local e sincronizar depois (iniciar sessão ainda
       exige internet)
+- [x] Aviso de nova versão do PWA: banner com "Atualizar"/"Depois", sem
+      recarregar sozinho no meio do treino
+- [x] Registro retroativo: lançar um treino de um dia passado (ficha,
+      treino e data), com duração aproximada e histórico/rotação pela
+      data do treino
 
 Fora do MVP: dieta/alimentação, IA dentro do app, importação por
 PDF/foto, relatórios avançados, social, área de personal/aluno e
@@ -122,3 +128,23 @@ supabase/
   seed.sql      Exercícios genéricos do sistema
 docs/           Arquitetura e modelo de dados
 ```
+
+## Atualização do PWA
+
+O service worker usa `registerType: 'prompt'`: quando uma versão nova é
+publicada, o app mostra o banner "Nova versão disponível" e só atualiza
+quando o usuário toca em **Atualizar** ("Depois" fecha o aviso naquela
+sessão). A checagem roda ao abrir, a cada hora e ao voltar para o app.
+
+Para testar localmente:
+
+```bash
+npm run build && npm run preview   # abre a versão 1 e instala o SW
+# altere algo visível (ex.: um texto), depois:
+npm run build                      # gera a versão 2
+# com o preview ainda rodando, recarregue a página ou volte para a aba:
+# o banner "Nova versão disponível" deve aparecer
+```
+
+Se o banner não aparecer de imediato, feche e reabra a aba do preview —
+a checagem também acontece quando a página volta a ficar visível.

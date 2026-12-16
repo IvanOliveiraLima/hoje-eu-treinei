@@ -7,8 +7,10 @@ import type {
 import { db } from '../../lib/db'
 import { supabase } from '../../lib/supabase'
 import {
+  compareSessionChronology,
   deviceTimezone,
   localDateInTimezone,
+  neutralStartedAtIso,
   sessionVolume,
 } from './session-utils'
 
@@ -79,6 +81,7 @@ export interface SessionDetail {
   finishedAt: string | null
   perceivedEffort: number | null
   notes: string | null
+  createdAt: string
   exercises: SessionExerciseDetail[]
 }
 
@@ -91,6 +94,7 @@ export interface SessionSummary {
   startedAt: string
   finishedAt: string | null
   perceivedEffort: number | null
+  createdAt: string
   planWorkoutId: string | null
   volumeKg: number
   completedSets: number
@@ -102,7 +106,7 @@ function client() {
 }
 
 const SESSION_COLUMNS =
-  'id, user_id, plan_version_id, plan_workout_id, workout_code, workout_name, local_date, timezone, status, started_at, finished_at, perceived_effort, notes'
+  'id, user_id, plan_version_id, plan_workout_id, workout_code, workout_name, local_date, timezone, status, started_at, finished_at, perceived_effort, notes, created_at'
 
 interface SessionRow {
   id: string
@@ -118,6 +122,7 @@ interface SessionRow {
   finished_at: string | null
   perceived_effort: number | null
   notes: string | null
+  created_at: string
 }
 
 interface SessionExerciseRow {
@@ -191,7 +196,12 @@ async function fetchSessionSummaries(
     .from('workout_sessions')
     .select(SESSION_COLUMNS)
     .in('status', statuses)
+    // Ordena pela data do treino, não pela de criação: sessão
+    // retroativa de ontem fica atrás da de hoje no histórico, na
+    // rotação e no "último treino".
+    .order('local_date', { ascending: false })
     .order('started_at', { ascending: false })
+    .order('created_at', { ascending: false })
     .limit(limit)
     .returns<SessionRow[]>()
   if (error) throw error
@@ -269,6 +279,7 @@ async function fetchSessionSummaries(
     startedAt: session.started_at,
     finishedAt: session.finished_at,
     perceivedEffort: session.perceived_effort,
+    createdAt: session.created_at,
     planWorkoutId: session.plan_workout_id,
     volumeKg: volumeBySession.get(session.id) ?? 0,
     completedSets: completedBySession.get(session.id) ?? 0,
@@ -279,19 +290,40 @@ async function fetchSessionSummaries(
  * Inicia a sessão copiando o treino da ficha (RPC transacional).
  * Exige internet nesta etapa. O UUID nasce no cliente: repetir a
  * chamada com o mesmo id devolve a sessão existente.
+ *
+ * Com `localDate` no passado é um registro retroativo: a RPC já
+ * aceita a data, e em seguida ajustamos o started_at para o meio-dia
+ * daquele dia (a RPC grava "agora"), para duração e histórico não
+ * distorcerem. Se o ajuste falhar, a finalização retroativa corrige
+ * started_at/finished_at de novo.
  */
-export async function startSession(planWorkoutId: string): Promise<string> {
+export async function startSession(
+  planWorkoutId: string,
+  localDate?: string,
+): Promise<string> {
   const dbClient = client()
   const sessionId = crypto.randomUUID()
   const timezone = deviceTimezone()
+  const today = localDateInTimezone(new Date(), timezone)
+  const sessionLocalDate = localDate ?? today
   const { data, error } = await dbClient.rpc('start_workout_session', {
     p_plan_workout_id: planWorkoutId,
     p_session_id: sessionId,
-    p_local_date: localDateInTimezone(new Date(), timezone),
+    p_local_date: sessionLocalDate,
     p_timezone: timezone,
   })
   if (error) throw error
-  return data as string
+  const createdSessionId = data as string
+  if (sessionLocalDate < today) {
+    await dbClient
+      .from('workout_sessions')
+      .update({ started_at: neutralStartedAtIso(sessionLocalDate) })
+      .eq('id', createdSessionId)
+    // Erro aqui não bloqueia: a tela da sessão reconhece o retroativo
+    // por local_date < data de criação e a finalização realinha os
+    // horários.
+  }
+  return createdSessionId
 }
 
 export async function fetchSessionDetail(
@@ -360,6 +392,7 @@ export async function fetchSessionDetail(
     finishedAt: session.finished_at,
     perceivedEffort: session.perceived_effort,
     notes: session.notes,
+    createdAt: session.created_at,
     exercises: exerciseRows.map((row) => ({
       id: row.id,
       exerciseId: row.exercise_id,
@@ -474,15 +507,36 @@ async function fetchLastPerformances(
     .returns<{ id: string; session_id: string; exercise_id: string }[]>()
   if (error || pastExercises.length === 0) return result
 
-  const { data: pastSessions, error: sessionsError } = await dbClient
+  const { data: completedSessions, error: sessionsError } = await dbClient
     .from('workout_sessions')
     .select('id, local_date, started_at')
     .in('id', [...new Set(pastExercises.map((e) => e.session_id))])
     .eq('status', 'completed')
-    .lt('started_at', session.started_at)
-    .order('started_at', { ascending: false })
     .returns<{ id: string; local_date: string; started_at: string }[]>()
-  if (sessionsError || pastSessions.length === 0) return result
+  if (sessionsError || completedSessions.length === 0) return result
+
+  // "Última vez" é cronológica pela data do treino: uma sessão
+  // retroativa de ontem conta como última performance de hoje, e uma
+  // sessão de hoje não entra como referência ao registrar ontem.
+  const current = {
+    localDate: session.local_date,
+    startedAt: session.started_at,
+  }
+  const pastSessions = completedSessions
+    .filter(
+      (candidate) =>
+        compareSessionChronology(
+          { localDate: candidate.local_date, startedAt: candidate.started_at },
+          current,
+        ) < 0,
+    )
+    .sort((a, b) =>
+      compareSessionChronology(
+        { localDate: b.local_date, startedAt: b.started_at },
+        { localDate: a.local_date, startedAt: a.started_at },
+      ),
+    )
+  if (pastSessions.length === 0) return result
 
   const sessionRank = new Map(pastSessions.map((s, index) => [s.id, index]))
   const localDateBySession = new Map(

@@ -38,7 +38,7 @@ export function StartWorkoutButton({
         setActiveExisting(active)
         return
       }
-      const sessionId = await start.mutateAsync(planWorkoutId)
+      const sessionId = await start.mutateAsync({ planWorkoutId })
       navigate(`/sessao/${sessionId}`)
     } catch (err) {
       // Pode ter surgido uma sessão ativa no caminho: oferece continuar.

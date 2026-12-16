@@ -1,14 +1,20 @@
 import { describe, expect, it } from 'vitest'
 import {
+  addDaysToLocalDate,
+  compareSessionChronology,
   formatClock,
   formatDecimal,
   formatDurationShort,
+  isRetroactiveSession,
+  isValidLocalDate,
   localDateInTimezone,
+  neutralStartedAtIso,
   nextWorkoutCode,
   parseDecimalInput,
   parseIntegerInput,
   restRemainingSeconds,
   sessionProgress,
+  validateRetroactiveDate,
   sessionVolume,
 } from './session-utils'
 
@@ -113,5 +119,114 @@ describe('localDateInTimezone', () => {
     const date = new Date('2026-12-16T02:30:00Z')
     expect(localDateInTimezone(date, 'America/Fortaleza')).toBe('2026-12-15')
     expect(localDateInTimezone(date, 'UTC')).toBe('2026-12-16')
+  })
+})
+
+describe('registro retroativo: datas', () => {
+  it('valida formato e data real', () => {
+    expect(isValidLocalDate('2026-12-15')).toBe(true)
+    expect(isValidLocalDate('2026-02-30')).toBe(false)
+    expect(isValidLocalDate('15/12/2026')).toBe(false)
+    expect(isValidLocalDate('')).toBe(false)
+  })
+
+  it('soma e subtrai dias virando o mês', () => {
+    expect(addDaysToLocalDate('2026-12-16', -1)).toBe('2026-12-15')
+    expect(addDaysToLocalDate('2026-03-01', -1)).toBe('2026-02-28')
+    expect(addDaysToLocalDate('2026-12-31', 1)).toBe('2027-01-01')
+  })
+
+  it('aceita ontem e hoje, recusa futuro e vazio', () => {
+    const today = '2026-12-16'
+    expect(validateRetroactiveDate('2026-12-15', today)).toBeNull()
+    expect(validateRetroactiveDate('2026-12-16', today)).toBeNull()
+    expect(validateRetroactiveDate('2026-12-17', today)).toMatch(/futuro/)
+    expect(validateRetroactiveDate('', today)).toMatch(/Escolha/)
+    expect(validateRetroactiveDate('2026-13-01', today)).toMatch(/inválida/)
+  })
+
+  it('horário neutro é o meio-dia local do dia do treino', () => {
+    const iso = neutralStartedAtIso('2026-12-15')
+    expect(localDateInTimezone(new Date(iso), 'America/Fortaleza')).toBe(
+      '2026-12-15',
+    )
+    expect(new Date(iso).getHours()).toBe(12)
+  })
+})
+
+describe('isRetroactiveSession', () => {
+  it('treino de ontem registrado hoje é retroativo', () => {
+    expect(
+      isRetroactiveSession({
+        localDate: '2026-12-15',
+        createdAt: '2026-12-16T15:00:00Z',
+        timezone: 'America/Fortaleza',
+      }),
+    ).toBe(true)
+  })
+
+  it('sessão normal de hoje não é retroativa', () => {
+    expect(
+      isRetroactiveSession({
+        localDate: '2026-12-16',
+        createdAt: '2026-12-16T15:00:00Z',
+        timezone: 'America/Fortaleza',
+      }),
+    ).toBe(false)
+  })
+
+  it('sessão iniciada ontem e ainda aberta hoje não é retroativa', () => {
+    expect(
+      isRetroactiveSession({
+        localDate: '2026-12-15',
+        // 23h de ontem em Fortaleza = 02h UTC de hoje.
+        createdAt: '2026-12-16T02:00:00Z',
+        timezone: 'America/Fortaleza',
+      }),
+    ).toBe(false)
+  })
+})
+
+describe('compareSessionChronology', () => {
+  const yesterdayRetroactive = {
+    localDate: '2026-12-15',
+    startedAt: '2026-12-15T15:00:00Z',
+  }
+  const todaySession = {
+    localDate: '2026-12-16',
+    startedAt: '2026-12-16T13:00:00Z',
+  }
+
+  it('retroativa de ontem vem antes da de hoje, mesmo registrada depois', () => {
+    expect(
+      compareSessionChronology(yesterdayRetroactive, todaySession),
+    ).toBeLessThan(0)
+    expect(
+      compareSessionChronology(todaySession, yesterdayRetroactive),
+    ).toBeGreaterThan(0)
+  })
+
+  it('no mesmo dia, desempata pelo horário de início', () => {
+    expect(
+      compareSessionChronology(
+        { localDate: '2026-12-16', startedAt: '2026-12-16T10:00:00Z' },
+        { localDate: '2026-12-16', startedAt: '2026-12-16T13:00:00Z' },
+      ),
+    ).toBeLessThan(0)
+    expect(compareSessionChronology(todaySession, todaySession)).toBe(0)
+  })
+
+  it('ordenação do histórico/rotação: último é o de data mais recente', () => {
+    const sessions = [yesterdayRetroactive, todaySession]
+    const sortedDesc = [...sessions].sort((a, b) =>
+      compareSessionChronology(b, a),
+    )
+    expect(sortedDesc[0]).toBe(todaySession)
+    // Só com a retroativa, ela é a última e a rotação segue dela.
+    const onlyRetroactive = [yesterdayRetroactive].sort((a, b) =>
+      compareSessionChronology(b, a),
+    )
+    expect(onlyRetroactive[0].localDate).toBe('2026-12-15')
+    expect(nextWorkoutCode(['A', 'B', 'C', 'D'], 'A')).toBe('B')
   })
 })

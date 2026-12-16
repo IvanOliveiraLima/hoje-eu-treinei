@@ -120,3 +120,90 @@ export function localDateInTimezone(
 export function deviceTimezone(): string {
   return Intl.DateTimeFormat().resolvedOptions().timeZone
 }
+
+// ---------------------------------------------------------------------
+// Registro retroativo (treino de um dia passado)
+// ---------------------------------------------------------------------
+
+/** "2026-12-15" é uma data real no formato YYYY-MM-DD? */
+export function isValidLocalDate(text: string): boolean {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(text)
+  if (!match) return false
+  const [, year, month, day] = match.map(Number)
+  const date = new Date(year, month - 1, day)
+  return (
+    date.getFullYear() === year &&
+    date.getMonth() === month - 1 &&
+    date.getDate() === day
+  )
+}
+
+/** Soma dias a uma data local YYYY-MM-DD (aceita negativo). */
+export function addDaysToLocalDate(localDate: string, days: number): string {
+  const [year, month, day] = localDate.split('-').map(Number)
+  const date = new Date(year, month - 1, day + days)
+  const pad = (value: number) => String(value).padStart(2, '0')
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`
+}
+
+/**
+ * Valida a data escolhida para o registro retroativo: precisa ser uma
+ * data real e não pode ser futura. Devolve a mensagem de erro ou null.
+ */
+export function validateRetroactiveDate(
+  localDate: string,
+  todayLocalDate: string,
+): string | null {
+  if (!localDate) return 'Escolha a data do treino.'
+  if (!isValidLocalDate(localDate)) return 'Data inválida.'
+  if (localDate > todayLocalDate) {
+    return 'A data não pode ser no futuro.'
+  }
+  return null
+}
+
+/**
+ * Horário neutro (meio-dia local) da data do treino, em ISO. Sessão
+ * retroativa usa isso como started_at para a duração e o histórico
+ * não fingirem que o treino aconteceu "agora".
+ */
+export function neutralStartedAtIso(localDate: string): string {
+  const [year, month, day] = localDate.split('-').map(Number)
+  return new Date(year, month - 1, day, 12, 0, 0, 0).toISOString()
+}
+
+/**
+ * Sessão retroativa: a data do treino é anterior ao dia em que o
+ * registro foi criado. (Sessão normal iniciada ontem e ainda aberta
+ * hoje não é retroativa: ela foi criada no dia do treino.)
+ */
+export function isRetroactiveSession(session: {
+  localDate: string
+  createdAt: string
+  timezone: string
+}): boolean {
+  return (
+    session.localDate <
+    localDateInTimezone(new Date(session.createdAt), session.timezone)
+  )
+}
+
+export interface SessionChronology {
+  localDate: string
+  startedAt: string
+}
+
+/**
+ * Comparação cronológica de sessões pela data do treino (local_date),
+ * não pela data de criação: uma sessão retroativa de ontem vem antes
+ * de uma de hoje, mesmo tendo sido registrada depois. Negativo se
+ * `a` aconteceu antes de `b`.
+ */
+export function compareSessionChronology(
+  a: SessionChronology,
+  b: SessionChronology,
+): number {
+  if (a.localDate !== b.localDate) return a.localDate < b.localDate ? -1 : 1
+  if (a.startedAt !== b.startedAt) return a.startedAt < b.startedAt ? -1 : 1
+  return 0
+}

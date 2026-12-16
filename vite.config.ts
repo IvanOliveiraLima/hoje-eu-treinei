@@ -10,7 +10,10 @@ export default defineConfig({
     react(),
     tailwindcss(),
     VitePWA({
-      registerType: 'autoUpdate',
+      // 'prompt': a nova versão só entra quando o usuário tocar em
+      // "Atualizar" no aviso (UpdatePrompt) — nada de recarregar no
+      // meio de um treino.
+      registerType: 'prompt',
       manifest: {
         name: 'HojeEuTreinei',
         short_name: 'HojeEuTreinei',

@@ -18,3 +18,12 @@ Query), `sync.ts` (fila offline), `session-utils.ts` (funções puras com
 testes), `StartWorkoutButton.tsx` e `SessionPage.tsx`. O histórico
 (`/historico`) vive em `features/history` e reaproveita a tela da sessão
 em modo somente leitura.
+
+Registro retroativo (`/treino-anterior`, a partir da home ou do detalhe da
+ficha): escolhe ficha, treino e data (sem futuro) e cria a sessão com
+`local_date` daquele dia. A tela da sessão mostra o selo "Registro
+retroativo", sem relógio ao vivo nem timer de descanso; ao finalizar,
+pede a duração aproximada e realinha `started_at`/`finished_at` para o
+dia do treino. Histórico, rotação e "última performance" ordenam pela
+data do treino (`local_date`), não pela de criação. Sem migration nova:
+o retroativo é reconhecido por `local_date` anterior ao dia de criação.
