@@ -10,10 +10,21 @@ finalizar (esforço 1–10 + resumo) ou cancelar.
 Timer de descanso (`rest-timer.tsx`): vive no layout, visível em qualquer
 tela com atalho para voltar à sessão, e persiste o instante de término
 (`endsAt`) no localStorage — minimizar, trocar de app ou reabrir o PWA
-recalcula o restante pelo relógio. Vibra curto em 3/2/1s e forte ao
-zerar; com o app minimizado o Android pode adiar a vibração, e ao voltar
-com o descanso vencido ele vibra e mostra "descanso concluído" (iOS não
-tem `navigator.vibrate`: fica o aviso visual).
+recalcula o restante pelo relógio. Alerta em 3/2/1s e forte ao zerar
+(`rest-alerts.ts`): vibração, beep WebAudio liga/desliga persistido,
+banner pulsante (respeita `prefers-reduced-motion`) e, com a permissão
+de notificação concedida, notificação via service worker com
+`vibrate` — o caminho que vibra minimizado. Vibração da página não tem
+prompt de permissão e o Chrome a bloqueia em background; o card
+"Avisos de descanso" na home (`RestAlertSettings.tsx`) tem "Testar
+vibração" com diagnóstico do retorno da chamada e o botão que pede a
+permissão de notificação (só a partir do toque, nunca automático; se
+bloqueada, orienta a destravar nas configurações). Com o processo
+congelado/morto nenhum alerta roda no zero: ao voltar com o descanso
+vencido há pouco, alerta e mostra "descanso concluído". iOS não tem
+`navigator.vibrate`: ficam beep, notificação e o aviso visual. Sem SW
+customizado (`generateSW`), o clique na notificação usa o
+comportamento padrão do navegador, sem navegar direto à sessão.
 
 Offline mínimo, com prioridade para o aparelho: toda edição entra
 primeiro na fila `pendingMutations` (durável) e só depois tenta a rede;
@@ -29,7 +40,8 @@ o snapshot da sessão é gravado na hora (espelho síncrono no localStorage
 
 Arquivos: `sessions-api.ts` (consultas + snapshot), `sessions-hooks.ts`
 (TanStack Query), `sync.ts` (fila offline), `session-merge.ts`
-(reconciliação aparelho × servidor), `rest-timer.tsx` (timer global),
+(reconciliação aparelho × servidor), `rest-timer.tsx` (timer global), `rest-alerts.ts` (vibração/beep/
+notificação), `RestAlertSettings.tsx` (card de diagnóstico na home),
 `session-utils.ts` (funções puras com testes), `StartWorkoutButton.tsx`
 e `SessionPage.tsx`. O histórico
 (`/historico`) vive em `features/history` e reaproveita a tela da sessão

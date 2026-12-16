@@ -90,7 +90,9 @@ supabase db push        # aplica as migrations
 - [ ] Importação de ficha em Markdown (convertendo para o mesmo JSON)
 - [x] Sessão copiada da ficha com carga/reps/RIR/check por série (ou o
       exercício inteiro de uma vez), timer de descanso global e
-      persistente com vibração em 3/2/1s e ao zerar, pular exercício,
+      persistente com alerta em 3/2/1s e ao zerar (vibração, beep
+      liga/desliga, banner pulsante e notificação opcional), pular
+      exercício,
       série extra, finalizar/cancelar
 - [x] Histórico por dia e detalhe da sessão (somente leitura)
 - [x] Última carga/reps por exercício, pré-preenchida na sessão
@@ -153,3 +155,37 @@ npm run build                      # gera a versão 2
 
 Se o banner não aparecer de imediato, feche e reabra a aba do preview —
 a checagem também acontece quando a página volta a ficar visível.
+
+## Avisos de descanso (vibração, som e notificação)
+
+Ao fim da pausa o app vibra (curto em 3/2/1s, forte ao zerar), apita
+(beep WebAudio, liga/desliga no card da home ou no banner do timer) e
+destaca o banner com pulso visual (respeita `prefers-reduced-motion`).
+
+Limitações honestas da plataforma:
+
+- **Vibração não tem prompt de permissão.** Não existe API para
+  "pedir permissão de vibração": o Chrome ignora `navigator.vibrate`
+  sem interação prévia com a página, bloqueia vibração de página
+  oculta/background, e o usuário pode bloquear a vibração do site nas
+  configurações do site. O card **"Avisos de descanso"** na home tem
+  um botão **"Testar vibração"** que mostra se o navegador aceitou ou
+  recusou o comando, para diagnosticar onde está o bloqueio.
+- **Notificação é permissão separada** e é o caminho que vibra mesmo
+  com o app minimizado (`registration.showNotification` com
+  `vibrate`). Ela só é pedida quando o usuário toca em **"Ativar
+  aviso de descanso"** na home — nunca automaticamente. Se estiver
+  bloqueada, o app não consegue reabrir o pedido: é preciso
+  destravar nas configurações do site no Chrome (cadeado →
+  Configurações do site → Notificações → Permitir) ou, no app
+  instalado, em Configurações do Android → Apps → HojeEuTreinei (ou
+  Chrome) → Notificações.
+- Se o Android congelar/matar o processo do PWA, nenhum alerta roda
+  exatamente no zero; ao voltar ao app com o descanso vencido há
+  pouco, o alerta dispara e o banner mostra "descanso concluído".
+- No iOS não existe `navigator.vibrate`: ficam o beep, a notificação
+  (PWA instalado, iOS 16.4+) e o destaque visual.
+- O clique na notificação foca/abre o app pelo comportamento padrão
+  do navegador; sem service worker customizado (o projeto usa
+  `generateSW` do vite-plugin-pwa) não há handler próprio de
+  `notificationclick` para navegar direto à sessão.

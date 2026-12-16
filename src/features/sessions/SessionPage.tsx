@@ -59,6 +59,7 @@ import {
   sessionProgress,
   sessionVolume,
 } from './session-utils'
+import { TAP_CONFIRM_VIBRATION_MS, vibrate } from './rest-alerts'
 import { useRestTimer } from './rest-timer-context'
 import { persistMutation, type PersistStatus } from './sync'
 
@@ -432,31 +433,6 @@ export function SessionExerciseCard({
               </span>
             )}
           </CardTitle>
-          {!readOnly && !skipped && (
-            <button
-              type="button"
-              onClick={() => onToggleExerciseDone(exercise)}
-              aria-pressed={allSetsDone}
-              aria-label={
-                allSetsDone
-                  ? `Desmarcar exercício ${exercise.exerciseName}`
-                  : `Marcar exercício ${exercise.exerciseName} como feito`
-              }
-              title={
-                allSetsDone
-                  ? 'Desmarcar exercício'
-                  : 'Marcar exercício como feito (todas as séries)'
-              }
-              className={cn(
-                'flex size-11 shrink-0 items-center justify-center rounded-full border-2 transition-colors',
-                allSetsDone
-                  ? 'border-primary bg-primary text-primary-foreground'
-                  : 'border-border text-muted-foreground hover:border-primary/60',
-              )}
-            >
-              <Check className="size-5" />
-            </button>
-          )}
           <span className="shrink-0 text-sm font-semibold text-primary">
             {formatPrescription({
               targetSets: exercise.targetSets ?? exercise.sets.length,
@@ -717,7 +693,7 @@ function SessionEditor({
       // vibração no Android, que pode bloquear vibrate sem gesto
       // recente na página quando o descanso zerar.
       try {
-        navigator.vibrate?.(15)
+        vibrate(TAP_CONFIRM_VIBRATION_MS)
       } catch {
         // Sem suporte: segue só o aviso visual.
       }
@@ -809,7 +785,7 @@ function SessionEditor({
       exercise.restSeconds > 0
     ) {
       try {
-        navigator.vibrate?.(15)
+        vibrate(TAP_CONFIRM_VIBRATION_MS)
       } catch {
         // Sem suporte: segue só o aviso visual.
       }

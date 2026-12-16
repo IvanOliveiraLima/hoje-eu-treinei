@@ -54,3 +54,28 @@
 body {
   @apply bg-background font-sans text-foreground antialiased;
 }
+
+/* Ênfase visual do timer de descanso nos últimos 3s e ao concluir. */
+@keyframes rest-alert-pulse {
+  0%,
+  100% {
+    transform: scale(1);
+    box-shadow: 0 0 0 0 oklch(0.72 0.19 150 / 0.55);
+  }
+  50% {
+    transform: scale(1.03);
+    box-shadow: 0 0 0 10px oklch(0.72 0.19 150 / 0);
+  }
+}
+
+.rest-alert-pulse {
+  animation: rest-alert-pulse 0.8s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rest-alert-pulse {
+    animation: none;
+    outline: 2px solid var(--primary);
+    outline-offset: 2px;
+  }
+}

@@ -1,4 +1,4 @@
-import { Timer, X } from 'lucide-react'
+import { Timer, Volume2, VolumeX, X } from 'lucide-react'
 import {
   useCallback,
   useEffect,
@@ -16,6 +16,17 @@ import {
 } from './rest-timer-context'
 import { cn } from '../../lib/utils'
 import {
+  REST_DONE_VIBRATION,
+  REST_TICK_VIBRATION_MS,
+  playRestDoneBeep,
+  playRestTickBeep,
+  setRestSoundEnabled,
+  showRestDoneNotification,
+  unlockRestAlertAudio,
+  useRestSoundEnabled,
+  vibrate,
+} from './rest-alerts'
+import {
   formatClock,
   restRemainingSeconds,
   restVibrationThresholdsCrossed,
@@ -32,24 +43,21 @@ import {
  * - o que persiste é o instante de término (`endsAt`) no
  *   localStorage: minimizar, trocar de app, recarregar ou fechar e
  *   reabrir o PWA recalcula o restante pelo relógio;
- * - vibra curto em 3, 2 e 1s e forte ao zerar. Limite honesto da
- *   plataforma: com o app minimizado o Android pode não vibrar na
- *   hora; ao voltar, se o descanso venceu há pouco, vibra e mostra
- *   "descanso concluído". No iOS, navigator.vibrate não existe e o
- *   aviso visual é o que resta.
+ * - alerta em 3, 2 e 1s e forte ao zerar: vibração, beep (liga/
+ *   desliga persistido) e banner pulsante; com a permissão de
+ *   notificação concedida, também dispara notificação via service
+ *   worker, que vibra mesmo minimizado. Limites honestos: vibração
+ *   da página não tem prompt de permissão e o Chrome a bloqueia em
+ *   background; se o processo for congelado/morto, nenhum alerta
+ *   roda na hora — ao voltar, se o descanso venceu há pouco, alerta
+ *   e mostra "descanso concluído". No iOS, navigator.vibrate não
+ *   existe: ficam beep, notificação e o aviso visual. Diagnóstico
+ *   e ativação da notificação moram em RestAlertSettings (home).
  */
 
 const STORAGE_KEY = 'hoje-eu-treinei:rest-timer'
 /** Descanso vencido há mais que isso ao reabrir é descartado em silêncio. */
 const DONE_VISIBLE_MS = 10 * 60_000
-
-function vibrate(pattern: number | number[]) {
-  try {
-    navigator.vibrate?.(pattern)
-  } catch {
-    // Sem suporte (iOS) ou bloqueado: o aviso visual continua.
-  }
-}
 
 function loadPersistedTimer(): RestTimerState | null {
   try {
@@ -98,6 +106,9 @@ export function RestTimerProvider({ children }: { children: ReactNode }) {
   const startRestTimer = useCallback(
     (input: { sessionId: string; workoutLabel: string; seconds: number }) => {
       if (input.seconds <= 0) return
+      // Chamado a partir do toque que conclui a série: gesto válido
+      // para destravar o AudioContext dos beeps de 3/2/1 e do zero.
+      unlockRestAlertAudio()
       previousRemainingRef.current = input.seconds
       doneVibratedRef.current = false
       setNow(Date.now())
@@ -160,7 +171,9 @@ export function RestTimerProvider({ children }: { children: ReactNode }) {
     if (remaining === 0) {
       if (!timer.doneVibrated && !doneVibratedRef.current) {
         doneVibratedRef.current = true
-        vibrate([200, 100, 200, 100, 400])
+        vibrate(REST_DONE_VIBRATION)
+        playRestDoneBeep()
+        void showRestDoneNotification(timer.sessionId)
         // Persiste o "já avisou" sem setState: recarregar a página com
         // o descanso vencido não vibra de novo.
         persistTimer({ ...timer, doneVibrated: true })
@@ -170,7 +183,8 @@ export function RestTimerProvider({ children }: { children: ReactNode }) {
     if (previous === null) return
     const crossed = restVibrationThresholdsCrossed(previous, remaining)
     if (crossed.some((threshold) => threshold > 0)) {
-      vibrate(80)
+      vibrate(REST_TICK_VIBRATION_MS)
+      playRestTickBeep()
     }
   }, [timer, remaining])
 
@@ -211,6 +225,8 @@ function RestTimerBanner({
   const sessionPath = `/sessao/${timer.sessionId}`
   const onSessionPage = location.pathname === sessionPath
   const done = remaining === 0
+  const finalSeconds = !done && remaining <= 3
+  const soundEnabled = useRestSoundEnabled()
   const fraction =
     timer.totalSeconds > 0 ? Math.min(1, remaining / timer.totalSeconds) : 0
 
@@ -227,11 +243,18 @@ function RestTimerBanner({
         done
           ? 'border-primary bg-primary text-primary-foreground'
           : 'border-border bg-card',
+        (done || finalSeconds) && 'rest-alert-pulse',
+        finalSeconds && 'border-primary',
       )}
     >
       <Timer className="size-6 shrink-0" />
       <div className="flex min-w-0 flex-1 flex-col gap-1.5">
-        <p className="truncate text-sm font-semibold">
+        <p
+          className={cn(
+            'truncate font-semibold',
+            done || finalSeconds ? 'text-base' : 'text-sm',
+          )}
+        >
           {done
             ? 'Descanso concluído. Bora pra próxima!'
             : `Descanso: ${formatClock(remaining)}`}
@@ -273,6 +296,23 @@ function RestTimerBanner({
           </Link>
         )}
       </div>
+      <Button
+        variant="ghost"
+        size="icon"
+        onClick={() => {
+          const next = !soundEnabled
+          setRestSoundEnabled(next)
+          if (next) unlockRestAlertAudio()
+        }}
+        aria-pressed={soundEnabled}
+        aria-label={
+          soundEnabled ? 'Desligar som do descanso' : 'Ligar som do descanso'
+        }
+        title={soundEnabled ? 'Som ligado' : 'Som desligado'}
+        className="shrink-0"
+      >
+        {soundEnabled ? <Volume2 /> : <VolumeX />}
+      </Button>
       <Button
         variant={done ? 'secondary' : 'outline'}
         size="sm"
