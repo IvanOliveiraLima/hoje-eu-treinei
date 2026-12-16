@@ -16,7 +16,8 @@ banner pulsante (respeita `prefers-reduced-motion`) e, com a permissão
 de notificação concedida, notificação via service worker com
 `vibrate` — o caminho que vibra minimizado. Vibração da página não tem
 prompt de permissão e o Chrome a bloqueia em background; o card
-"Avisos de descanso" na home (`RestAlertSettings.tsx`) tem "Testar
+"Avisos de descanso" em Configurações (`/configuracoes`,
+`RestAlertSettings.tsx`) tem "Testar
 vibração" com diagnóstico do retorno da chamada e o botão que pede a
 permissão de notificação (só a partir do toque, nunca automático; se
 bloqueada, orienta a destravar nas configurações). Com o processo
@@ -41,7 +42,7 @@ o snapshot da sessão é gravado na hora (espelho síncrono no localStorage
 Arquivos: `sessions-api.ts` (consultas + snapshot), `sessions-hooks.ts`
 (TanStack Query), `sync.ts` (fila offline), `session-merge.ts`
 (reconciliação aparelho × servidor), `rest-timer.tsx` (timer global), `rest-alerts.ts` (vibração/beep/
-notificação), `RestAlertSettings.tsx` (card de diagnóstico na home),
+notificação), `RestAlertSettings.tsx` (card de diagnóstico em Configurações),
 `session-utils.ts` (funções puras com testes), `StartWorkoutButton.tsx`
 e `SessionPage.tsx`. O histórico
 (`/historico`) vive em `features/history` e reaproveita a tela da sessão

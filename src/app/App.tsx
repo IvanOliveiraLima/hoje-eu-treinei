@@ -7,6 +7,7 @@ import {
   PlansPage,
 } from '../features/plans/PlansPages'
 import { HistoryPage } from '../features/history/HistoryPage'
+import { SettingsPage } from '../features/settings/SettingsPage'
 import { RetroactiveWorkoutPage } from '../features/sessions/RetroactiveWorkoutPage'
 import { SessionPage } from '../features/sessions/SessionPage'
 import { AppLayout } from './AppLayout'
@@ -37,6 +38,7 @@ export function App() {
             />
             <Route path="/historico" element={<HistoryPage />} />
             <Route path="/historico/:id" element={<SessionPage />} />
+            <Route path="/configuracoes" element={<SettingsPage />} />
             {/* Próximas etapas: /medidas, /atividades... */}
           </Route>
         </Route>

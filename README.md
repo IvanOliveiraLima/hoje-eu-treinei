@@ -111,6 +111,8 @@ supabase db push        # aplica as migrations
 - [x] Registro retroativo: lançar um treino de um dia passado (ficha,
       treino e data), com duração aproximada e histórico/rotação pela
       data do treino
+- [x] Tela de Configurações (aba Ajustes): avisos de descanso
+      (diagnóstico de vibração, som liga/desliga, notificação) e conta
 
 Fora do MVP: dieta/alimentação, IA dentro do app, importação por
 PDF/foto, relatórios avançados, social, área de personal/aluno e
@@ -159,7 +161,7 @@ a checagem também acontece quando a página volta a ficar visível.
 ## Avisos de descanso (vibração, som e notificação)
 
 Ao fim da pausa o app vibra (curto em 3/2/1s, forte ao zerar), apita
-(beep WebAudio, liga/desliga no card da home ou no banner do timer) e
+(beep WebAudio, liga/desliga no card em Configurações ou no banner do timer) e
 destaca o banner com pulso visual (respeita `prefers-reduced-motion`).
 
 Limitações honestas da plataforma:
@@ -168,18 +170,22 @@ Limitações honestas da plataforma:
   "pedir permissão de vibração": o Chrome ignora `navigator.vibrate`
   sem interação prévia com a página, bloqueia vibração de página
   oculta/background, e o usuário pode bloquear a vibração do site nas
-  configurações do site. O card **"Avisos de descanso"** na home tem
+  configurações do site. O card **"Avisos de descanso"** em **Configurações** (aba Ajustes) tem
   um botão **"Testar vibração"** que mostra se o navegador aceitou ou
   recusou o comando, para diagnosticar onde está o bloqueio.
 - **Notificação é permissão separada** e é o caminho que vibra mesmo
   com o app minimizado (`registration.showNotification` com
   `vibrate`). Ela só é pedida quando o usuário toca em **"Ativar
-  aviso de descanso"** na home — nunca automaticamente. Se estiver
+  aviso de descanso"** em Configurações — nunca automaticamente. Se estiver
   bloqueada, o app não consegue reabrir o pedido: é preciso
   destravar nas configurações do site no Chrome (cadeado →
   Configurações do site → Notificações → Permitir) ou, no app
   instalado, em Configurações do Android → Apps → HojeEuTreinei (ou
   Chrome) → Notificações.
+- **Modo silencioso / Não perturbe suprime o aviso.** Com o aparelho
+  no silencioso, o Android pode não vibrar nem tocar a notificação do
+  app, e nenhum site contorna isso. Durante o treino, use o modo
+  vibração ou uma exceção para o app/Chrome no Não perturbe.
 - Se o Android congelar/matar o processo do PWA, nenhum alerta roda
   exatamente no zero; ao voltar ao app com o descanso vencido há
   pouco, o alerta dispara e o banner mostra "descanso concluído".

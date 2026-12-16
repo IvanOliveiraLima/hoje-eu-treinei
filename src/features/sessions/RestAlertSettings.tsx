@@ -1,4 +1,11 @@
-import { Bell, BellOff, Vibrate, Volume2, VolumeX } from 'lucide-react'
+import {
+  Bell,
+  BellOff,
+  MoonStar,
+  Vibrate,
+  Volume2,
+  VolumeX,
+} from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Button } from '../../components/ui/button'
 import {
@@ -22,7 +29,8 @@ import {
 } from './rest-alerts'
 
 /**
- * Card de diagnóstico/ajuste dos avisos de descanso, na home.
+ * Card de diagnóstico/ajuste dos avisos de descanso, exibido na
+ * tela de Configurações (/configuracoes).
  *
  * A vibração da página não tem prompt de permissão: quando ela não
  * acontece, o "Testar vibração" mostra se o navegador aceitou a
@@ -150,6 +158,15 @@ export function RestAlertSettings() {
               vibração da página, o som e o destaque visual.
             </p>
           )}
+
+          <p className="text-sm text-muted-foreground">
+            <MoonStar className="mr-1 inline size-4 align-text-bottom" />
+            Celular no modo silencioso ou Não perturbe? O Android pode suprimir
+            a vibração e o som do aviso — e nenhum site consegue contornar isso.
+            Durante o treino, use o modo vibração ou crie uma exceção para o
+            HojeEuTreinei (ou o Chrome) nas configurações do Não perturbe do
+            aparelho.
+          </p>
         </CardContent>
       </Card>
     </section>

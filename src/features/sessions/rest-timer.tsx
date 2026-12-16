@@ -52,7 +52,7 @@ import {
  *   roda na hora — ao voltar, se o descanso venceu há pouco, alerta
  *   e mostra "descanso concluído". No iOS, navigator.vibrate não
  *   existe: ficam beep, notificação e o aviso visual. Diagnóstico
- *   e ativação da notificação moram em RestAlertSettings (home).
+ *   e ativação da notificação moram em RestAlertSettings (Configurações).
  */
 
 const STORAGE_KEY = 'hoje-eu-treinei:rest-timer'

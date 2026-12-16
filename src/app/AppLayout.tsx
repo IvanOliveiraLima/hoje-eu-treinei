@@ -3,6 +3,7 @@ import {
   History,
   Home,
   LogOut,
+  Settings,
   Wifi,
   WifiOff,
 } from 'lucide-react'
@@ -20,6 +21,7 @@ const navItems = [
   { to: '/', label: 'Início', icon: Home, end: true },
   { to: '/fichas', label: 'Fichas', icon: ClipboardList, end: false },
   { to: '/historico', label: 'Histórico', icon: History, end: false },
+  { to: '/configuracoes', label: 'Ajustes', icon: Settings, end: false },
 ]
 
 export function AppLayout() {
@@ -126,7 +128,7 @@ export function AppLayout() {
                 end={item.end}
                 className={({ isActive }) =>
                   cn(
-                    'flex flex-1 flex-col items-center gap-1 py-2.5 text-xs font-medium',
+                    'flex min-h-14 flex-1 flex-col items-center justify-center gap-1 py-2.5 text-xs font-medium',
                     isActive
                       ? 'text-primary'
                       : 'text-muted-foreground hover:text-foreground',

@@ -19,7 +19,6 @@ import {
 } from '../components/ui/card'
 import { useAuth } from '../features/auth/auth-context'
 import { usePlanDetail, usePlans } from '../features/plans/plans-hooks'
-import { RestAlertSettings } from '../features/sessions/RestAlertSettings'
 import { StartWorkoutButton } from '../features/sessions/StartWorkoutButton'
 import {
   formatDecimal,
@@ -226,8 +225,6 @@ export function HomePage() {
           </CardContent>
         </Card>
       </section>
-
-      <RestAlertSettings />
 
       <section className="flex flex-col gap-3" aria-label="O que vem depois">
         <h2 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">
