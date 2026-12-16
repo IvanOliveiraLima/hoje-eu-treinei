@@ -1,6 +1,7 @@
 import { Navigate, Route, Routes } from 'react-router-dom'
 import { LoginPage, SignupPage } from '../features/auth/AuthPages'
 import { ProtectedRoute, PublicOnlyRoute } from '../features/auth/RouteGuards'
+import { EditPlanPage, NewPlanPage } from '../features/plans/PlanFormPage'
 import {
   ImportPlanPage,
   PlanDetailPage,
@@ -30,7 +31,9 @@ export function App() {
             <Route path="/" element={<HomePage />} />
             <Route path="/fichas" element={<PlansPage />} />
             <Route path="/fichas/importar" element={<ImportPlanPage />} />
+            <Route path="/fichas/nova" element={<NewPlanPage />} />
             <Route path="/fichas/:id" element={<PlanDetailPage />} />
+            <Route path="/fichas/:id/editar" element={<EditPlanPage />} />
             <Route path="/sessao/:id" element={<SessionPage />} />
             <Route
               path="/treino-anterior"

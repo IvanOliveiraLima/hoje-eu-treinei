@@ -13,7 +13,7 @@ export function friendlySupabaseError(error: unknown): string {
 
   // Exceções das RPCs do projeto (import_workout_plan etc.) já são pt-BR.
   if (
-    /não autenticado|precisa de|não suportada|repetidos|não encontrado|vazio/i.test(
+    /não autenticado|precisa de|não suportada|repetidos|não encontrado|vazio|arquivada|inválido/i.test(
       message,
     )
   ) {

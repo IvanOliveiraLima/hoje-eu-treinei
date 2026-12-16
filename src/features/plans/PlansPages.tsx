@@ -4,6 +4,8 @@ import {
   CalendarClock,
   ClipboardList,
   FileUp,
+  Pencil,
+  Plus,
   LoaderCircle,
   TriangleAlert,
 } from 'lucide-react'
@@ -37,7 +39,7 @@ import {
   usePlans,
 } from './plans-hooks'
 
-function PageHeader({
+export function PageHeader({
   title,
   description,
   action,
@@ -59,7 +61,7 @@ function PageHeader({
   )
 }
 
-function ErrorCard({
+export function ErrorCard({
   error,
   onRetry,
 }: {
@@ -86,7 +88,7 @@ function ErrorCard({
   )
 }
 
-function LoadingCard({ label }: { label: string }) {
+export function LoadingCard({ label }: { label: string }) {
   return (
     <Card>
       <CardContent className="flex items-center gap-2 pt-5 text-sm text-muted-foreground">
@@ -106,13 +108,19 @@ export function PlansPage() {
         title="Fichas"
         description="Suas fichas ativas e os treinos de cada uma."
         action={
-          <Link
-            to="/fichas/importar"
-            className={cn(buttonVariants(), 'shrink-0')}
-          >
-            <FileUp />
-            Importar
-          </Link>
+          <div className="flex shrink-0 flex-col gap-2 sm:flex-row">
+            <Link to="/fichas/nova" className={buttonVariants()}>
+              <Plus />
+              Nova ficha
+            </Link>
+            <Link
+              to="/fichas/importar"
+              className={buttonVariants({ variant: 'outline' })}
+            >
+              <FileUp />
+              Importar
+            </Link>
+          </div>
         }
       />
 
@@ -126,13 +134,20 @@ export function PlansPage() {
             <div className="flex flex-col gap-1.5">
               <CardTitle>Nenhuma ficha ainda</CardTitle>
               <CardDescription>
-                Importe sua primeira ficha em JSON para começar. Tem um exemplo
-                pronto na tela de importação para testar o fluxo.
+                Crie sua primeira ficha manualmente ou importe em JSON. Tem um
+                exemplo pronto na tela de importação para testar o fluxo.
               </CardDescription>
             </div>
           </CardHeader>
-          <CardContent>
-            <Link to="/fichas/importar" className={buttonVariants()}>
+          <CardContent className="flex flex-wrap gap-2">
+            <Link to="/fichas/nova" className={buttonVariants()}>
+              <Plus />
+              Criar ficha manualmente
+            </Link>
+            <Link
+              to="/fichas/importar"
+              className={buttonVariants({ variant: 'outline' })}
+            >
               <FileUp />
               Importar primeira ficha
             </Link>
@@ -280,7 +295,14 @@ export function PlanDetailPage() {
             <p className="text-sm text-muted-foreground">{plan.versionNotes}</p>
           )}
           {plan.status === 'active' && (
-            <div>
+            <div className="flex flex-wrap gap-2">
+              <Link
+                to={`/fichas/${plan.id}/editar`}
+                className={buttonVariants()}
+              >
+                <Pencil />
+                Editar ficha
+              </Link>
               <Link
                 to={`/treino-anterior?planId=${plan.id}`}
                 className={buttonVariants({ variant: 'outline' })}

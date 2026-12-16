@@ -3,9 +3,11 @@ import type { PlanImport } from '../../domain/plan-import'
 import { useAuth } from '../auth/auth-context'
 import {
   archivePlan,
+  fetchExerciseCatalog,
   fetchPlanDetail,
   fetchPlans,
   importPlan,
+  savePlan,
 } from './plans-api'
 
 export const plansQueryKey = (userId: string | undefined) =>
@@ -43,6 +45,39 @@ export function useImportPlan() {
         queryKey: plansQueryKey(user?.id),
       })
     },
+  })
+}
+
+export function useSavePlan() {
+  const { user } = useAuth()
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: ({ plan, planId }: { plan: PlanImport; planId?: string }) =>
+      savePlan(plan, planId),
+    onSuccess: async (savedPlanId) => {
+      await Promise.all([
+        queryClient.invalidateQueries({
+          queryKey: plansQueryKey(user?.id),
+        }),
+        queryClient.invalidateQueries({
+          queryKey: planDetailQueryKey(user?.id, savedPlanId),
+        }),
+        // Exercícios novos podem ter entrado no catálogo.
+        queryClient.invalidateQueries({
+          queryKey: ['exercise-catalog', user?.id],
+        }),
+      ])
+    },
+  })
+}
+
+export function useExerciseCatalog() {
+  const { user } = useAuth()
+  return useQuery({
+    queryKey: ['exercise-catalog', user?.id],
+    queryFn: fetchExerciseCatalog,
+    enabled: user !== null,
+    staleTime: 5 * 60 * 1000,
   })
 }
 

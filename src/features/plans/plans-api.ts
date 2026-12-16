@@ -310,6 +310,52 @@ export async function importPlan(plan: PlanImport): Promise<string> {
   return data as string
 }
 
+/**
+ * Salva ficha manual via RPC transacional: sem planId cria a ficha;
+ * com planId cria uma nova versão dela (sessões passadas intactas).
+ * Devolve o id da ficha.
+ */
+export async function savePlan(
+  plan: PlanImport,
+  planId?: string,
+): Promise<string> {
+  const db = client()
+  const { data, error } = await db.rpc('save_workout_plan', {
+    p_payload: plan,
+    p_plan_id: planId ?? null,
+  })
+  if (error) throw error
+  return data as string
+}
+
+export interface ExerciseCatalogItem {
+  name: string
+  isUnilateral: boolean
+  isCustom: boolean
+}
+
+/**
+ * Catálogo para sugestões no formulário manual: exercícios do sistema
+ * + personalizados do usuário (o RLS já limita ao que ele pode ver).
+ */
+export async function fetchExerciseCatalog(): Promise<ExerciseCatalogItem[]> {
+  const db = client()
+  const { data, error } = await db
+    .from('exercises')
+    .select('name, is_unilateral, user_id')
+    .is('archived_at', null)
+    .order('name', { ascending: true })
+    .returns<
+      { name: string; is_unilateral: boolean; user_id: string | null }[]
+    >()
+  if (error) throw error
+  return data.map((exercise) => ({
+    name: exercise.name,
+    isUnilateral: exercise.is_unilateral,
+    isCustom: exercise.user_id !== null,
+  }))
+}
+
 export async function archivePlan(planId: string): Promise<void> {
   const db = client()
   const { error } = await db

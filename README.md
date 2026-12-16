@@ -5,7 +5,8 @@ PWA pessoal de registro de treinos: guardar fichas, registrar cada sessão
 direto do celular, na academia, inclusive sem internet.
 
 > **Status:** MVP em construção e publicado. Login/cadastro, fichas
-> (lista, detalhe e importação em JSON), sessão de treino com registro
+> (lista, detalhe, cadastro/edição manual versionada e importação em
+> JSON), sessão de treino com registro
 > por série (inclusive registro retroativo de um dia passado),
 > histórico, offline mínimo e aviso de nova versão do PWA já funcionam;
 > medidas e evolução com gráfico entram nas próximas etapas.
@@ -87,6 +88,12 @@ supabase db push        # aplica as migrations
       exercícios, superséries e alternativas — lista, detalhe e arquivar
 - [x] Importação de ficha em JSON validada (contrato em
       `src/domain/plan-import.ts`, RPC transacional `import_workout_plan`)
+- [x] Cadastro e edição manual de ficha (`/fichas/nova`,
+      `/fichas/:id/editar`): treinos/exercícios dinâmicos com sugestões
+      do catálogo, supersérie, alternativas e prescrição por reps ou
+      tempo; salvar uma edição cria uma nova versão da ficha (RPC
+      transacional `save_workout_plan`, migration 0003) sem tocar nas
+      sessões já registradas
 - [ ] Importação de ficha em Markdown (convertendo para o mesmo JSON)
 - [x] Sessão copiada da ficha com carga/reps/RIR/check por série (ou o
       exercício inteiro de uma vez), timer de descanso global e

@@ -1,8 +1,9 @@
 # Modelo de dados — HojeEuTreinei
 
 Fonte da verdade executável: as migrations em `supabase/migrations/`
-(`0001_initial_schema.sql` com o schema e
-`0002_import_workout_plan.sql` com a RPC de importação).
+(`0001_initial_schema.sql` com o schema,
+`0002_import_workout_plan.sql` com a RPC de importação e
+`0003_save_workout_plan.sql` com a RPC de cadastro/edição manual).
 Tipos espelhados no front em `src/domain/types.ts`.
 
 ## Ideia central
@@ -129,6 +130,11 @@ ficha para importar.
   `security invoker` (o RLS continua valendo). Exercícios casam por
   `name_normalized`, preferindo o do usuário ao do sistema; nome novo
   vira exercício personalizado do usuário.
+  `save_workout_plan(p_payload, p_plan_id)` (migration 0003) recebe o
+  mesmo payload vindo do formulário manual: sem `p_plan_id` cria a
+  ficha; com `p_plan_id` atualiza nome/objetivo e cria a próxima
+  versão (`source = 'manual'`), reaproveitando a materialização de
+  versão da importação. Ficha arquivada não pode ser editada.
 - **Índices para as telas:** histórico por data
   (`workout_sessions(user_id, local_date desc)`), evolução por exercício
   (`session_exercises(user_id, exercise_id)` + séries), medidas por tipo
