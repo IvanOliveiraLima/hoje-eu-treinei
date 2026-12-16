@@ -2,13 +2,13 @@ import {
   CalendarClock,
   ClipboardList,
   Dumbbell,
+  FileUp,
   History,
   Ruler,
   TrendingUp,
-  TriangleAlert,
-  Wifi,
-  WifiOff,
 } from 'lucide-react'
+import { Link } from 'react-router-dom'
+import { buttonVariants } from '../components/ui/button-variants'
 import {
   Card,
   CardContent,
@@ -16,17 +16,10 @@ import {
   CardHeader,
   CardTitle,
 } from '../components/ui/card'
-import { useOnlineStatus } from '../hooks/useOnlineStatus'
-import { isSupabaseConfigured } from '../lib/supabase'
+import { useAuth } from '../features/auth/auth-context'
 import { cn } from '../lib/utils'
 
 const upcomingFeatures = [
-  {
-    icon: ClipboardList,
-    title: 'Fichas de treino',
-    description:
-      'Treinos A, B, C, D com séries, faixa de reps, descanso e alternativas. Importação em JSON/Markdown.',
-  },
   {
     icon: Dumbbell,
     title: 'Sessão do dia',
@@ -36,20 +29,17 @@ const upcomingFeatures = [
   {
     icon: History,
     title: 'Histórico',
-    description:
-      'O que foi feito em cada dia, sem depender de planilha paralela.',
+    description: 'O que foi feito em cada dia, sem planilha paralela.',
   },
   {
     icon: TrendingUp,
     title: 'Evolução por exercício',
-    description:
-      'Última carga e gráfico de progressão para decidir o próximo passo.',
+    description: 'Última carga e gráfico de progressão.',
   },
   {
     icon: Ruler,
     title: 'Peso e medidas',
-    description:
-      'Acompanhamento corporal simples, com gráfico ao longo do tempo.',
+    description: 'Acompanhamento corporal simples, com gráfico.',
   },
   {
     icon: CalendarClock,
@@ -59,77 +49,72 @@ const upcomingFeatures = [
 ]
 
 export function HomePage() {
-  const online = useOnlineStatus()
+  const { user } = useAuth()
+  const displayName =
+    typeof user?.user_metadata?.display_name === 'string'
+      ? user.user_metadata.display_name
+      : null
+  const greetingName = displayName ?? user?.email?.split('@')[0] ?? null
 
   return (
-    <main className="mx-auto flex min-h-svh w-full max-w-xl flex-col gap-6 px-4 py-8">
-      <header className="flex flex-col gap-3">
-        <div className="flex items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
-            <img src="/icon.svg" alt="" className="size-11 rounded-xl" />
-            <h1 className="text-2xl font-bold tracking-tight">HojeEuTreinei</h1>
-          </div>
-          <span
-            className={cn(
-              'inline-flex items-center gap-1.5 rounded-full border border-border px-2.5 py-1 text-xs font-medium',
-              online ? 'text-primary' : 'text-muted-foreground',
-            )}
-            role="status"
-          >
-            {online ? (
-              <Wifi className="size-3.5" />
-            ) : (
-              <WifiOff className="size-3.5" />
-            )}
-            {online ? 'Online' : 'Offline'}
-          </span>
-        </div>
+    <div className="flex flex-col gap-6">
+      <header className="flex flex-col gap-1">
+        <h1 className="text-2xl font-bold tracking-tight">
+          {greetingName ? `Olá, ${greetingName}` : 'Olá'} 👋
+        </h1>
         <p className="text-sm text-muted-foreground">
-          Registro pessoal de treinos: fichas, sessões, histórico e evolução —
-          direto do celular, na academia.
+          Hoje é dia de treinar? Suas fichas já estão aqui.
         </p>
       </header>
 
-      {!isSupabaseConfigured && (
-        <Card className="border-destructive/50">
+      <section aria-label="Atalhos">
+        <Card>
           <CardHeader className="flex-row items-start gap-3 space-y-0">
-            <TriangleAlert className="mt-0.5 size-5 shrink-0 text-destructive" />
+            <ClipboardList className="mt-0.5 size-5 shrink-0 text-primary" />
             <div className="flex flex-col gap-1.5">
-              <CardTitle>Supabase não configurado</CardTitle>
+              <CardTitle>Minhas fichas</CardTitle>
               <CardDescription>
-                Copie <code className="text-foreground">.env.example</code> para{' '}
-                <code className="text-foreground">.env.local</code> e preencha{' '}
-                <code className="text-foreground">VITE_SUPABASE_URL</code> e{' '}
-                <code className="text-foreground">VITE_SUPABASE_ANON_KEY</code>.
-                Sem isso, login e sincronização ficam desligados.
+                Veja suas fichas ativas, os treinos e a prescrição de cada
+                exercício.
               </CardDescription>
             </div>
           </CardHeader>
+          <CardContent className="flex flex-wrap gap-2">
+            <Link to="/fichas" className={buttonVariants()}>
+              Ver fichas
+            </Link>
+            <Link
+              to="/fichas/importar"
+              className={cn(buttonVariants({ variant: 'secondary' }))}
+            >
+              <FileUp />
+              Importar ficha
+            </Link>
+          </CardContent>
         </Card>
-      )}
+      </section>
 
-      <section className="flex flex-col gap-3" aria-label="O que vem no MVP">
+      <section className="flex flex-col gap-3" aria-label="O que vem depois">
         <h2 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">
-          O que vem no MVP
+          O que vem depois
         </h2>
         {upcomingFeatures.map((feature) => (
-          <Card key={feature.title}>
+          <Card key={feature.title} className="opacity-80">
             <CardHeader className="flex-row items-start gap-3 space-y-0">
-              <feature.icon className="mt-0.5 size-5 shrink-0 text-primary" />
+              <feature.icon className="mt-0.5 size-5 shrink-0 text-muted-foreground" />
               <div className="flex flex-col gap-1.5">
-                <CardTitle>{feature.title}</CardTitle>
+                <CardTitle>
+                  {feature.title}{' '}
+                  <span className="text-xs font-medium text-muted-foreground">
+                    (em breve)
+                  </span>
+                </CardTitle>
                 <CardDescription>{feature.description}</CardDescription>
               </div>
             </CardHeader>
           </Card>
         ))}
-        <Card>
-          <CardContent className="pt-5 text-sm text-muted-foreground">
-            Esqueleto em construção: esta tela é o ponto de partida. As
-            funcionalidades acima entram nas próximas etapas, uma de cada vez.
-          </CardContent>
-        </Card>
       </section>
-    </main>
+    </div>
   )
 }

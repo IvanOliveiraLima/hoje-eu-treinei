@@ -1,7 +1,8 @@
 # Modelo de dados — HojeEuTreinei
 
-Fonte da verdade executável:
-[`supabase/migrations/0001_initial_schema.sql`](../supabase/migrations/0001_initial_schema.sql).
+Fonte da verdade executável: as migrations em `supabase/migrations/`
+(`0001_initial_schema.sql` com o schema e
+`0002_import_workout_plan.sql` com a RPC de importação).
 Tipos espelhados no front em `src/domain/types.ts`.
 
 ## Ideia central
@@ -120,7 +121,14 @@ ficha para importar.
 - **Operações transacionais via RPC:** `start_workout_session` copia
   treino → sessão/exercícios/séries-alvo numa transação só (exercício
   unilateral gera uma série por lado) e é idempotente pelo ID da sessão
-  vindo do cliente. A importação de ficha seguirá o mesmo padrão.
+  vindo do cliente. `import_workout_plan(p_payload)` (migration 0002)
+  recebe o JSON já validado no front, cria ficha + versão v1
+  (`source = 'import_json'`) + treinos + prescrições + alternativas,
+  registra o `import_batches` como concluído, aponta
+  `current_version_id` e devolve o id da ficha — tudo ou nada, com
+  `security invoker` (o RLS continua valendo). Exercícios casam por
+  `name_normalized`, preferindo o do usuário ao do sistema; nome novo
+  vira exercício personalizado do usuário.
 - **Índices para as telas:** histórico por data
   (`workout_sessions(user_id, local_date desc)`), evolução por exercício
   (`session_exercises(user_id, exercise_id)` + séries), medidas por tipo

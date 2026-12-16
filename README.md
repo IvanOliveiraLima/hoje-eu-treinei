@@ -4,9 +4,9 @@ PWA pessoal de registro de treinos: guardar fichas, registrar cada sessão
 (carga, repetições e RIR por série), acompanhar histórico e evolução —
 direto do celular, na academia, inclusive sem internet.
 
-> **Status:** esqueleto do MVP. A base (stack, modelo de dados, migration,
-> PWA e tela inicial) está pronta; as funcionalidades entram nas próximas
-> etapas, uma de cada vez.
+> **Status:** MVP em construção. Login/cadastro e fichas (lista, detalhe
+> e importação em JSON) já funcionam; sessões, histórico e medidas entram
+> nas próximas etapas.
 
 ## Stack
 
@@ -35,8 +35,16 @@ cp .env.example .env.local   # preencha as variáveis do Supabase
 npm run dev
 ```
 
-Sem as variáveis do Supabase o app abre mesmo assim e mostra um aviso na
-tela inicial — login e sincronização ficam desligados até configurar.
+Sem as variáveis do Supabase o app mostra uma tela explicando o que
+falta configurar, em vez de quebrar. Com o `.env.local` preenchido,
+`npm run dev` abre em http://localhost:5173: crie sua conta em
+`/cadastro` (se a confirmação de e-mail estiver ligada no Supabase Auth,
+confirme pelo link recebido antes de entrar), importe uma ficha em
+`/fichas/importar` — o botão "Usar exemplo" preenche uma ficha de teste,
+também salva em `docs/examples/plano-exemplo.json` — e veja o detalhe
+em `/fichas`. Para o banco, aplique as migrations de
+`supabase/migrations/` e o `supabase/seed.sql` (passo a passo em
+`docs/SUPABASE_SETUP.md`).
 
 ### Scripts
 
@@ -72,11 +80,12 @@ supabase db push        # aplica as migrations
 
 ## Roadmap do MVP
 
-- [ ] Login (Supabase Auth), multiusuário por baixo
-- [ ] Fichas de treino versionadas (treinos A, B, C, D) com prescrição de
-      exercícios, superséries e alternativas
-- [ ] Importação de ficha em JSON/Markdown validada (contrato em
-      `src/domain/plan-import.ts`)
+- [x] Login e cadastro (Supabase Auth), multiusuário por baixo
+- [x] Fichas de treino versionadas (treinos A, B, C, D) com prescrição de
+      exercícios, superséries e alternativas — lista, detalhe e arquivar
+- [x] Importação de ficha em JSON validada (contrato em
+      `src/domain/plan-import.ts`, RPC transacional `import_workout_plan`)
+- [ ] Importação de ficha em Markdown (convertendo para o mesmo JSON)
 - [ ] Sessão copiada da ficha com carga/reps/RIR/check por série, pular e
       substituir exercício, finalizar/cancelar
 - [ ] Histórico por dia e detalhe da sessão

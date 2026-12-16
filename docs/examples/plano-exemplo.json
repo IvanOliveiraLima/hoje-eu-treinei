@@ -1,0 +1,120 @@
+{
+  "formatVersion": 1,
+  "goal": "Hipertrofia geral",
+  "name": "Upper / Lower exemplo",
+  "notes": "Ficha de exemplo para testar a importação. Ajuste cargas e exercícios ao seu nível.",
+  "workouts": [
+    {
+      "code": "A",
+      "exercises": [
+        {
+          "alternatives": ["Supino reto com halteres"],
+          "durationSeconds": null,
+          "exercise": "Supino reto com barra",
+          "groupKey": null,
+          "notes": null,
+          "repsMax": 10,
+          "repsMin": 6,
+          "restSeconds": 120,
+          "sets": 3,
+          "targetRir": 2
+        },
+        {
+          "alternatives": ["Remada cavalinho"],
+          "durationSeconds": null,
+          "exercise": "Remada baixa",
+          "groupKey": null,
+          "notes": null,
+          "repsMax": 12,
+          "repsMin": 8,
+          "restSeconds": 90,
+          "sets": 3,
+          "targetRir": 2
+        },
+        {
+          "alternatives": [],
+          "durationSeconds": null,
+          "exercise": "Elevação lateral",
+          "groupKey": "bracos",
+          "notes": "Supersérie com o tríceps na corda.",
+          "repsMax": 20,
+          "repsMin": 12,
+          "restSeconds": 60,
+          "sets": 2,
+          "targetRir": 1
+        },
+        {
+          "alternatives": [],
+          "durationSeconds": null,
+          "exercise": "Tríceps na corda",
+          "groupKey": "bracos",
+          "notes": null,
+          "repsMax": 15,
+          "repsMin": 10,
+          "restSeconds": 60,
+          "sets": 2,
+          "targetRir": 1
+        }
+      ],
+      "focus": "Empurrar e puxar",
+      "name": "Superior",
+      "notes": null
+    },
+    {
+      "code": "B",
+      "exercises": [
+        {
+          "alternatives": ["Hack squat", "Agachamento goblet"],
+          "durationSeconds": null,
+          "exercise": "Leg press",
+          "groupKey": null,
+          "notes": null,
+          "repsMax": 12,
+          "repsMin": 8,
+          "restSeconds": 120,
+          "sets": 3,
+          "targetRir": 2
+        },
+        {
+          "alternatives": [],
+          "durationSeconds": null,
+          "exercise": "Levantamento terra romeno",
+          "groupKey": null,
+          "notes": "Quadril para trás, costas neutras.",
+          "repsMax": 12,
+          "repsMin": 8,
+          "restSeconds": 120,
+          "sets": 3,
+          "targetRir": 2
+        },
+        {
+          "alternatives": ["Panturrilha sentado"],
+          "durationSeconds": null,
+          "exercise": "Panturrilha em pé",
+          "groupKey": null,
+          "notes": null,
+          "repsMax": 15,
+          "repsMin": 10,
+          "restSeconds": 60,
+          "sets": 3,
+          "targetRir": 1
+        },
+        {
+          "alternatives": ["Abdominal no cabo"],
+          "durationSeconds": 45,
+          "exercise": "Prancha",
+          "groupKey": null,
+          "notes": null,
+          "repsMax": null,
+          "repsMin": null,
+          "restSeconds": 60,
+          "sets": 2,
+          "targetRir": null
+        }
+      ],
+      "focus": "Pernas e core",
+      "name": "Inferior",
+      "notes": null
+    }
+  ]
+}
