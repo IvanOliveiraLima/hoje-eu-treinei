@@ -1,4 +1,6 @@
 # history
 
-Histórico por dia e detalhe da sessão, evolução por exercício (última
-carga/reps e gráfico com Recharts) e exportação dos dados em JSON/CSV.
+Histórico por dia (`/historico`): sessões concluídas/canceladas com data,
+duração, séries e volume; o detalhe (`/historico/:id`) reaproveita a tela
+da sessão em modo somente leitura. Evolução por exercício com gráfico e
+exportação JSON/CSV entram nas próximas etapas.

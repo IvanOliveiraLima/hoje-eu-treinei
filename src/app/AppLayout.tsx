@@ -1,19 +1,49 @@
-import { ClipboardList, Home, LogOut, Wifi, WifiOff } from 'lucide-react'
+import {
+  ClipboardList,
+  History,
+  Home,
+  LogOut,
+  Wifi,
+  WifiOff,
+} from 'lucide-react'
+import { useEffect } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
 import { NavLink, Outlet, useNavigate } from 'react-router-dom'
 import { Button } from '../components/ui/button'
 import { useAuth } from '../features/auth/auth-context'
+import { flushPendingMutations } from '../features/sessions/sync'
 import { useOnlineStatus } from '../hooks/useOnlineStatus'
 import { cn } from '../lib/utils'
 
 const navItems = [
   { to: '/', label: 'Início', icon: Home, end: true },
   { to: '/fichas', label: 'Fichas', icon: ClipboardList, end: false },
+  { to: '/historico', label: 'Histórico', icon: History, end: false },
 ]
 
 export function AppLayout() {
   const { user, signOut } = useAuth()
   const online = useOnlineStatus()
   const navigate = useNavigate()
+  const queryClient = useQueryClient()
+
+  // Sincroniza edições offline ao abrir o app e quando a conexão volta.
+  useEffect(() => {
+    let active = true
+    const sync = () => {
+      void flushPendingMutations().then((sent) => {
+        if (active && sent > 0) {
+          void queryClient.invalidateQueries({ queryKey: ['sessions'] })
+        }
+      })
+    }
+    sync()
+    window.addEventListener('online', sync)
+    return () => {
+      active = false
+      window.removeEventListener('online', sync)
+    }
+  }, [queryClient])
 
   async function onSignOut() {
     try {

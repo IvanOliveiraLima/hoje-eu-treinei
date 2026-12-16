@@ -19,6 +19,7 @@ import {
 } from '../../components/ui/card'
 import { FieldError, Textarea } from '../../components/ui/input'
 import { friendlySupabaseError } from '../../lib/errors'
+import { StartWorkoutButton } from '../sessions/StartWorkoutButton'
 import { cn } from '../../lib/utils'
 import { examplePlan } from './example-plan'
 import { parsePlanImportText, type ParsePlanImportResult } from './import-plan'
@@ -302,7 +303,14 @@ export function PlanDetailPage() {
                     </CardDescription>
                   )}
                 </CardHeader>
-                <CardContent>
+                <CardContent className="flex flex-col gap-3">
+                  {plan.status === 'active' && (
+                    <StartWorkoutButton
+                      planWorkoutId={workout.id}
+                      label={`Iniciar treino ${workout.code}`}
+                      className="w-full sm:w-auto"
+                    />
+                  )}
                   <ul className="divide-y divide-border">
                     {workout.exercises.map((exercise) => (
                       <ExerciseRow

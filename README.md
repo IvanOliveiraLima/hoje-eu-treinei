@@ -4,8 +4,9 @@ PWA pessoal de registro de treinos: guardar fichas, registrar cada sessão
 (carga, repetições e RIR por série), acompanhar histórico e evolução —
 direto do celular, na academia, inclusive sem internet.
 
-> **Status:** MVP em construção. Login/cadastro e fichas (lista, detalhe
-> e importação em JSON) já funcionam; sessões, histórico e medidas entram
+> **Status:** MVP em construção. Login/cadastro, fichas (lista, detalhe e
+> importação em JSON), sessão de treino com registro por série, histórico
+> e offline mínimo já funcionam; medidas e evolução com gráfico entram
 > nas próximas etapas.
 
 ## Stack
@@ -86,15 +87,17 @@ supabase db push        # aplica as migrations
 - [x] Importação de ficha em JSON validada (contrato em
       `src/domain/plan-import.ts`, RPC transacional `import_workout_plan`)
 - [ ] Importação de ficha em Markdown (convertendo para o mesmo JSON)
-- [ ] Sessão copiada da ficha com carga/reps/RIR/check por série, pular e
-      substituir exercício, finalizar/cancelar
-- [ ] Histórico por dia e detalhe da sessão
-- [ ] Evolução por exercício (última carga/reps e gráfico)
+- [x] Sessão copiada da ficha com carga/reps/RIR/check por série, timer de
+      descanso, pular exercício, série extra, finalizar/cancelar
+- [x] Histórico por dia e detalhe da sessão (somente leitura)
+- [x] Última carga/reps por exercício, pré-preenchida na sessão
+- [ ] Evolução por exercício com gráfico
 - [ ] Peso e medidas corporais com gráfico
 - [ ] Atividades avulsas (tipo, duração, observação)
 - [ ] Exportação dos dados em JSON/CSV
-- [ ] PWA instalável com offline mínimo: abrir ficha/sessão sem internet,
-      salvar local e sincronizar depois
+- [x] PWA instalável com offline mínimo da sessão: reabrir a sessão ativa
+      sem internet, editar local e sincronizar depois (iniciar sessão ainda
+      exige internet)
 
 Fora do MVP: dieta/alimentação, IA dentro do app, importação por
 PDF/foto, relatórios avançados, social, área de personal/aluno e

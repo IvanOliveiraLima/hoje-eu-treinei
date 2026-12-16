@@ -1,7 +1,20 @@
 # sessions
 
-Sessão de treino do dia: iniciar a partir de um treino da ficha (cópia
-transacional via RPC `start_workout_session`), registrar carga/reps/RIR
-e check por série, pular ou substituir exercício, finalizar/cancelar.
-Offline mínimo: alterações vão para a fila `pending_mutations` (Dexie)
-e sincronizam quando a conexão voltar.
+Sessão de treino do dia (`/sessao/:id`): iniciar a partir de um treino da
+ficha (cópia transacional via RPC `start_workout_session`, UUID gerado no
+cliente), registrar carga/reps/RIR e check por série com pré-preenchimento
+da última performance, timer de descanso com vibração, pular exercício,
+série extra, observações, finalizar (esforço 1–10 + resumo) ou cancelar.
+
+Offline mínimo: a sessão ativa fica em cache no IndexedDB
+(`sessionSnapshots`) e reabre sem internet; edições sem conexão vão para a
+fila `pendingMutations` e sincronizam no evento `online` ou ao abrir o
+app, com indicador de pendências na tela. Iniciar uma sessão ainda exige
+internet (a cópia é uma RPC no servidor) e conflito entre aparelhos é
+"última escrita vence". Detalhes e limites em `sync.ts`.
+
+Arquivos: `sessions-api.ts` (consultas), `sessions-hooks.ts` (TanStack
+Query), `sync.ts` (fila offline), `session-utils.ts` (funções puras com
+testes), `StartWorkoutButton.tsx` e `SessionPage.tsx`. O histórico
+(`/historico`) vive em `features/history` e reaproveita a tela da sessão
+em modo somente leitura.

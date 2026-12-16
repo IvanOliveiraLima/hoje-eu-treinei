@@ -6,6 +6,8 @@ import {
   PlanDetailPage,
   PlansPage,
 } from '../features/plans/PlansPages'
+import { HistoryPage } from '../features/history/HistoryPage'
+import { SessionPage } from '../features/sessions/SessionPage'
 import { AppLayout } from './AppLayout'
 import { HomePage } from './HomePage'
 import { Providers } from './providers'
@@ -25,7 +27,10 @@ export function App() {
             <Route path="/fichas" element={<PlansPage />} />
             <Route path="/fichas/importar" element={<ImportPlanPage />} />
             <Route path="/fichas/:id" element={<PlanDetailPage />} />
-            {/* Próximas etapas: /sessao, /historico, /medidas... */}
+            <Route path="/sessao/:id" element={<SessionPage />} />
+            <Route path="/historico" element={<HistoryPage />} />
+            <Route path="/historico/:id" element={<SessionPage />} />
+            {/* Próximas etapas: /medidas, /atividades... */}
           </Route>
         </Route>
 

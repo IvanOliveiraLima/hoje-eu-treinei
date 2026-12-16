@@ -13,9 +13,9 @@ conectado a este repositório do GitHub.
 
 ## Variáveis de ambiente (Production e Preview)
 
-| Variável | Valor |
-| --- | --- |
-| `VITE_SUPABASE_URL` | URL do projeto Supabase |
+| Variável                 | Valor                       |
+| ------------------------ | --------------------------- |
+| `VITE_SUPABASE_URL`      | URL do projeto Supabase     |
 | `VITE_SUPABASE_ANON_KEY` | anon public key do Supabase |
 
 As duas são públicas por design. Quem protege os dados é o Row Level
