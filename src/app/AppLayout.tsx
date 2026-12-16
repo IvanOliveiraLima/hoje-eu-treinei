@@ -11,6 +11,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { NavLink, Outlet, useNavigate } from 'react-router-dom'
 import { Button } from '../components/ui/button'
 import { useAuth } from '../features/auth/auth-context'
+import { RestTimerProvider } from '../features/sessions/rest-timer'
 import { flushPendingMutations } from '../features/sessions/sync'
 import { useOnlineStatus } from '../hooks/useOnlineStatus'
 import { cn } from '../lib/utils'
@@ -33,7 +34,13 @@ export function AppLayout() {
     const sync = () => {
       void flushPendingMutations().then((sent) => {
         if (active && sent > 0) {
-          void queryClient.invalidateQueries({ queryKey: ['sessions'] })
+          // Não invalida o detalhe da sessão: a tela ativa é a fonte da
+          // verdade e um refetch por cima poderia apagar o que foi
+          // preenchido no aparelho. Histórico/home/ativa atualizam.
+          void queryClient.invalidateQueries({
+            queryKey: ['sessions'],
+            predicate: (query) => query.queryKey[2] !== 'detail',
+          })
         }
       })
     }
@@ -54,81 +61,85 @@ export function AppLayout() {
   }
 
   return (
-    <div className="mx-auto flex min-h-svh w-full max-w-xl flex-col">
-      <header className="sticky top-0 z-10 border-b border-border bg-background/95 backdrop-blur">
-        <div className="flex items-center justify-between gap-3 px-4 py-3">
-          <div className="flex min-w-0 items-center gap-2.5">
-            <img
-              src="/icon.svg"
-              alt=""
-              className="size-9 shrink-0 rounded-lg"
-            />
-            <div className="min-w-0">
-              <p className="truncate font-bold tracking-tight">HojeEuTreinei</p>
-              {user?.email && (
-                <p className="truncate text-xs text-muted-foreground">
-                  {user.email}
+    <RestTimerProvider>
+      <div className="mx-auto flex min-h-svh w-full max-w-xl flex-col">
+        <header className="sticky top-0 z-10 border-b border-border bg-background/95 backdrop-blur">
+          <div className="flex items-center justify-between gap-3 px-4 py-3">
+            <div className="flex min-w-0 items-center gap-2.5">
+              <img
+                src="/icon.svg"
+                alt=""
+                className="size-9 shrink-0 rounded-lg"
+              />
+              <div className="min-w-0">
+                <p className="truncate font-bold tracking-tight">
+                  HojeEuTreinei
                 </p>
-              )}
+                {user?.email && (
+                  <p className="truncate text-xs text-muted-foreground">
+                    {user.email}
+                  </p>
+                )}
+              </div>
+            </div>
+            <div className="flex shrink-0 items-center gap-2">
+              <span
+                className={cn(
+                  'inline-flex items-center gap-1.5 rounded-full border border-border px-2.5 py-1 text-xs font-medium',
+                  online ? 'text-primary' : 'text-muted-foreground',
+                )}
+                role="status"
+              >
+                {online ? (
+                  <Wifi className="size-3.5" />
+                ) : (
+                  <WifiOff className="size-3.5" />
+                )}
+                {online ? 'Online' : 'Offline'}
+              </span>
+              <Button
+                variant="ghost"
+                size="icon"
+                onClick={() => void onSignOut()}
+                aria-label="Sair"
+                title="Sair"
+              >
+                <LogOut />
+              </Button>
             </div>
           </div>
-          <div className="flex shrink-0 items-center gap-2">
-            <span
-              className={cn(
-                'inline-flex items-center gap-1.5 rounded-full border border-border px-2.5 py-1 text-xs font-medium',
-                online ? 'text-primary' : 'text-muted-foreground',
-              )}
-              role="status"
-            >
-              {online ? (
-                <Wifi className="size-3.5" />
-              ) : (
-                <WifiOff className="size-3.5" />
-              )}
-              {online ? 'Online' : 'Offline'}
-            </span>
-            <Button
-              variant="ghost"
-              size="icon"
-              onClick={() => void onSignOut()}
-              aria-label="Sair"
-              title="Sair"
-            >
-              <LogOut />
-            </Button>
+        </header>
+
+        <main className="flex-1 px-4 py-6 pb-28">
+          <Outlet />
+        </main>
+
+        <nav
+          aria-label="Navegação principal"
+          className="fixed inset-x-0 bottom-0 z-10 border-t border-border bg-background/95 backdrop-blur"
+        >
+          <div className="mx-auto flex w-full max-w-xl">
+            {navItems.map((item) => (
+              <NavLink
+                key={item.to}
+                to={item.to}
+                end={item.end}
+                className={({ isActive }) =>
+                  cn(
+                    'flex flex-1 flex-col items-center gap-1 py-2.5 text-xs font-medium',
+                    isActive
+                      ? 'text-primary'
+                      : 'text-muted-foreground hover:text-foreground',
+                  )
+                }
+              >
+                <item.icon className="size-5" />
+                {item.label}
+              </NavLink>
+            ))}
           </div>
-        </div>
-      </header>
-
-      <main className="flex-1 px-4 py-6 pb-28">
-        <Outlet />
-      </main>
-
-      <nav
-        aria-label="Navegação principal"
-        className="fixed inset-x-0 bottom-0 z-10 border-t border-border bg-background/95 backdrop-blur"
-      >
-        <div className="mx-auto flex w-full max-w-xl">
-          {navItems.map((item) => (
-            <NavLink
-              key={item.to}
-              to={item.to}
-              end={item.end}
-              className={({ isActive }) =>
-                cn(
-                  'flex flex-1 flex-col items-center gap-1 py-2.5 text-xs font-medium',
-                  isActive
-                    ? 'text-primary'
-                    : 'text-muted-foreground hover:text-foreground',
-                )
-              }
-            >
-              <item.icon className="size-5" />
-              {item.label}
-            </NavLink>
-          ))}
-        </div>
-      </nav>
-    </div>
+        </nav>
+      </div>
+    </RestTimerProvider>
   )
 }

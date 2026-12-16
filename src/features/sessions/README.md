@@ -2,20 +2,36 @@
 
 Sessão de treino do dia (`/sessao/:id`): iniciar a partir de um treino da
 ficha (cópia transacional via RPC `start_workout_session`, UUID gerado no
-cliente), registrar carga/reps/RIR e check por série com pré-preenchimento
-da última performance, timer de descanso com vibração, pular exercício,
-série extra, observações, finalizar (esforço 1–10 + resumo) ou cancelar.
+cliente), registrar carga/reps/RIR e check por série — ou o exercício inteiro de
+uma vez, com desfazer — com pré-preenchimento da última performance,
+timer de descanso global, pular exercício, série extra, observações,
+finalizar (esforço 1–10 + resumo) ou cancelar.
 
-Offline mínimo: a sessão ativa fica em cache no IndexedDB
-(`sessionSnapshots`) e reabre sem internet; edições sem conexão vão para a
-fila `pendingMutations` e sincronizam no evento `online` ou ao abrir o
-app, com indicador de pendências na tela. Iniciar uma sessão ainda exige
-internet (a cópia é uma RPC no servidor) e conflito entre aparelhos é
-"última escrita vence". Detalhes e limites em `sync.ts`.
+Timer de descanso (`rest-timer.tsx`): vive no layout, visível em qualquer
+tela com atalho para voltar à sessão, e persiste o instante de término
+(`endsAt`) no localStorage — minimizar, trocar de app ou reabrir o PWA
+recalcula o restante pelo relógio. Vibra curto em 3/2/1s e forte ao
+zerar; com o app minimizado o Android pode adiar a vibração, e ao voltar
+com o descanso vencido ele vibra e mostra "descanso concluído" (iOS não
+tem `navigator.vibrate`: fica o aviso visual).
 
-Arquivos: `sessions-api.ts` (consultas), `sessions-hooks.ts` (TanStack
-Query), `sync.ts` (fila offline), `session-utils.ts` (funções puras com
-testes), `StartWorkoutButton.tsx` e `SessionPage.tsx`. O histórico
+Offline mínimo, com prioridade para o aparelho: toda edição entra
+primeiro na fila `pendingMutations` (durável) e só depois tenta a rede;
+o snapshot da sessão é gravado na hora (espelho síncrono no localStorage
+
+- IndexedDB) e, ao reabrir, é mesclado por cima da resposta do servidor
+  (`session-merge.ts`) — série marcada como feita nunca volta desmarcada
+  por refetch, flush ou app morto no meio do envio, e qualquer diferença
+  volta para a fila. Sincroniza no evento `online` ou ao abrir o app, com
+  indicador de pendências. Iniciar uma sessão ainda exige internet (a
+  cópia é uma RPC no servidor) e conflito entre aparelhos é "última
+  escrita vence". Detalhes e limites em `sync.ts` e `session-merge.ts`.
+
+Arquivos: `sessions-api.ts` (consultas + snapshot), `sessions-hooks.ts`
+(TanStack Query), `sync.ts` (fila offline), `session-merge.ts`
+(reconciliação aparelho × servidor), `rest-timer.tsx` (timer global),
+`session-utils.ts` (funções puras com testes), `StartWorkoutButton.tsx`
+e `SessionPage.tsx`. O histórico
 (`/historico`) vive em `features/history` e reaproveita a tela da sessão
 em modo somente leitura.
 

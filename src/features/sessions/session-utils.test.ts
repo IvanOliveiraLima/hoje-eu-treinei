@@ -13,6 +13,8 @@ import {
   parseDecimalInput,
   parseIntegerInput,
   restRemainingSeconds,
+  restVibrationThresholdsCrossed,
+  toggleExerciseSets,
   sessionProgress,
   validateRetroactiveDate,
   sessionVolume,
@@ -228,5 +230,124 @@ describe('compareSessionChronology', () => {
     )
     expect(onlyRetroactive[0].localDate).toBe('2026-12-15')
     expect(nextWorkoutCode(['A', 'B', 'C', 'D'], 'A')).toBe('B')
+  })
+})
+
+describe('restVibrationThresholdsCrossed', () => {
+  it('cruza 3, 2, 1 e 0 um a um na contagem normal', () => {
+    expect(restVibrationThresholdsCrossed(4, 3)).toEqual([3])
+    expect(restVibrationThresholdsCrossed(3, 2)).toEqual([2])
+    expect(restVibrationThresholdsCrossed(2, 1)).toEqual([1])
+    expect(restVibrationThresholdsCrossed(1, 0)).toEqual([0])
+    expect(restVibrationThresholdsCrossed(30, 29)).toEqual([])
+  })
+
+  it('voltar do background cruzando vários limiares de uma vez', () => {
+    // App minimizado: o relógio pula de 45s restantes direto para 0.
+    expect(restVibrationThresholdsCrossed(45, 0)).toEqual([3, 2, 1, 0])
+    expect(restVibrationThresholdsCrossed(5, 2)).toEqual([3, 2])
+  })
+})
+
+describe('toggleExerciseSets — marcar exercício como feito', () => {
+  const exercise = {
+    targetRepsMin: 6,
+    targetRepsMax: 10,
+    targetDurationSeconds: null,
+    targetRir: 2,
+    lastPerformance: {
+      sets: [
+        {
+          setNumber: 1,
+          side: 'both',
+          loadKg: 20,
+          reps: 9,
+          durationSeconds: null,
+          rir: 2,
+        },
+      ],
+    },
+    sets: [
+      {
+        setNumber: 1,
+        side: 'both',
+        loadKg: null,
+        reps: null,
+        durationSeconds: null,
+        rir: null,
+        isCompleted: false,
+        completedAt: null,
+      },
+      {
+        setNumber: 2,
+        side: 'both',
+        loadKg: 22.5,
+        reps: 7,
+        durationSeconds: null,
+        rir: 1,
+        isCompleted: false,
+        completedAt: null,
+      },
+    ],
+  }
+
+  it('marca todas, preenche vazios e mantém o digitado', () => {
+    const sets = toggleExerciseSets(exercise, true, '2026-12-16T20:10:00.000Z')
+    expect(sets.every((set) => set.isCompleted)).toBe(true)
+    // Série 1 vazia: vem da última performance.
+    expect(sets[0]).toMatchObject({ loadKg: 20, reps: 9, rir: 2 })
+    // Série 2 digitada: intacta.
+    expect(sets[1]).toMatchObject({ loadKg: 22.5, reps: 7, rir: 1 })
+    expect(sets[0].completedAt).toBe('2026-12-16T20:10:00.000Z')
+  })
+
+  it('sem última performance, reps vem do topo da faixa alvo', () => {
+    const sets = toggleExerciseSets(
+      { ...exercise, lastPerformance: null },
+      true,
+      '2026-12-16T20:10:00.000Z',
+    )
+    expect(sets[0].reps).toBe(10)
+    expect(sets[0].loadKg).toBeNull()
+  })
+
+  it('desmarcar tira o check sem apagar cargas digitadas', () => {
+    const done = toggleExerciseSets(exercise, true, '2026-12-16T20:10:00.000Z')
+    const undone = toggleExerciseSets(
+      { ...exercise, sets: done },
+      false,
+      '2026-12-16T20:10:00.000Z',
+    )
+    expect(undone.every((set) => !set.isCompleted)).toBe(true)
+    expect(undone[1]).toMatchObject({ loadKg: 22.5, reps: 7 })
+    expect(undone[0].completedAt).toBeNull()
+  })
+
+  it('exercício por tempo preenche a duração alvo', () => {
+    const sets = toggleExerciseSets(
+      {
+        targetRepsMin: null,
+        targetRepsMax: null,
+        targetDurationSeconds: 45,
+        targetRir: null,
+        lastPerformance: null,
+        sets: [
+          {
+            setNumber: 1,
+            side: 'both',
+            loadKg: null,
+            reps: null,
+            durationSeconds: null,
+            rir: null,
+            isCompleted: false,
+            completedAt: null,
+          },
+        ],
+      },
+      true,
+      '2026-12-16T20:10:00.000Z',
+    )
+    expect(sets[0].durationSeconds).toBe(45)
+    expect(sets[0].isCompleted).toBe(true)
   })
 })

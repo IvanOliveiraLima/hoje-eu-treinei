@@ -6,6 +6,12 @@ import type {
 } from '../../domain/types'
 import { db } from '../../lib/db'
 import { supabase } from '../../lib/supabase'
+import { diffSessionMutations, mergeSessionDetail } from './session-merge'
+import {
+  enqueueMutation,
+  flushPendingMutations,
+  listPendingMutations,
+} from './sync'
 import {
   compareSessionChronology,
   deviceTimezone,
@@ -32,6 +38,8 @@ export interface SessionSetDetail {
   isCompleted: boolean
   completedAt: string | null
   notes: string | null
+  /** Última edição conhecida (servidor ou aparelho), para o merge. */
+  updatedAt?: string
 }
 
 export interface LastPerformanceSet {
@@ -64,6 +72,7 @@ export interface SessionExerciseDetail {
   notes: string | null
   alternatives: string[]
   lastPerformance: LastPerformance | null
+  updatedAt?: string
   sets: SessionSetDetail[]
 }
 
@@ -82,6 +91,7 @@ export interface SessionDetail {
   perceivedEffort: number | null
   notes: string | null
   createdAt: string
+  updatedAt?: string
   exercises: SessionExerciseDetail[]
 }
 
@@ -106,7 +116,7 @@ function client() {
 }
 
 const SESSION_COLUMNS =
-  'id, user_id, plan_version_id, plan_workout_id, workout_code, workout_name, local_date, timezone, status, started_at, finished_at, perceived_effort, notes, created_at'
+  'id, user_id, plan_version_id, plan_workout_id, workout_code, workout_name, local_date, timezone, status, started_at, finished_at, perceived_effort, notes, created_at, updated_at'
 
 interface SessionRow {
   id: string
@@ -123,6 +133,7 @@ interface SessionRow {
   perceived_effort: number | null
   notes: string | null
   created_at: string
+  updated_at: string
 }
 
 interface SessionExerciseRow {
@@ -139,6 +150,7 @@ interface SessionExerciseRow {
   rest_seconds: number | null
   target_rir: number | null
   notes: string | null
+  updated_at: string
 }
 
 interface SessionSetRow {
@@ -154,6 +166,7 @@ interface SessionSetRow {
   is_completed: boolean
   completed_at: string | null
   notes: string | null
+  updated_at: string
 }
 
 function mapSet(row: SessionSetRow): SessionSetDetail {
@@ -169,6 +182,7 @@ function mapSet(row: SessionSetRow): SessionSetDetail {
     isCompleted: row.is_completed,
     completedAt: row.completed_at,
     notes: row.notes,
+    updatedAt: row.updated_at,
   }
 }
 
@@ -341,7 +355,7 @@ export async function fetchSessionDetail(
   const { data: exerciseRows, error: exercisesError } = await dbClient
     .from('session_exercises')
     .select(
-      'id, exercise_id, exercise_name, position, group_key, status, target_sets, target_reps_min, target_reps_max, target_duration_seconds, rest_seconds, target_rir, notes',
+      'id, exercise_id, exercise_name, position, group_key, status, target_sets, target_reps_min, target_reps_max, target_duration_seconds, rest_seconds, target_rir, notes, updated_at',
     )
     .eq('session_id', sessionId)
     .order('position', { ascending: true })
@@ -353,7 +367,7 @@ export async function fetchSessionDetail(
     const { data: setRows, error: setsError } = await dbClient
       .from('session_sets')
       .select(
-        'id, session_exercise_id, set_number, set_type, side, reps, load_kg, rir, duration_seconds, is_completed, completed_at, notes',
+        'id, session_exercise_id, set_number, set_type, side, reps, load_kg, rir, duration_seconds, is_completed, completed_at, notes, updated_at',
       )
       .in(
         'session_exercise_id',
@@ -393,6 +407,7 @@ export async function fetchSessionDetail(
     perceivedEffort: session.perceived_effort,
     notes: session.notes,
     createdAt: session.created_at,
+    updatedAt: session.updated_at,
     exercises: exerciseRows.map((row) => ({
       id: row.id,
       exerciseId: row.exercise_id,
@@ -407,6 +422,7 @@ export async function fetchSessionDetail(
       restSeconds: row.rest_seconds,
       targetRir: row.target_rir === null ? null : Number(row.target_rir),
       notes: row.notes,
+      updatedAt: row.updated_at,
       alternatives: alternativesByPosition.get(row.position) ?? [],
       lastPerformance: row.exercise_id
         ? (lastByExerciseId.get(row.exercise_id) ?? null)
@@ -611,10 +627,49 @@ async function fetchLastPerformances(
   return result
 }
 
+/**
+ * Cópia local da sessão: IndexedDB + espelho síncrono no localStorage.
+ * O espelho existe porque a escrita no IndexedDB é assíncrona — se o
+ * Android matar o PWA logo após um toque, a edição precisa já estar
+ * gravada. localStorage.setItem é síncrono e a sessão é pequena.
+ */
+const SNAPSHOT_KEY_PREFIX = 'hoje-eu-treinei:session-snapshot:'
+
+interface SnapshotEnvelope {
+  updatedAt: number
+  detail: SessionDetail
+}
+
+function saveSnapshotMirror(detail: SessionDetail): void {
+  try {
+    const envelope: SnapshotEnvelope = { updatedAt: Date.now(), detail }
+    window.localStorage.setItem(
+      SNAPSHOT_KEY_PREFIX + detail.id,
+      JSON.stringify(envelope),
+    )
+  } catch {
+    // Espelho é best-effort (quota/modo privado); o IndexedDB continua.
+  }
+}
+
+function loadSnapshotMirror(sessionId: string): SnapshotEnvelope | null {
+  try {
+    const raw = window.localStorage.getItem(SNAPSHOT_KEY_PREFIX + sessionId)
+    if (!raw) return null
+    const parsed = JSON.parse(raw) as SnapshotEnvelope
+    return parsed?.detail?.id === sessionId ? parsed : null
+  } catch {
+    return null
+  }
+}
+
 /** Guarda a cópia local da sessão para reabrir offline. */
 export async function saveSessionSnapshot(
   detail: SessionDetail,
 ): Promise<void> {
+  // Primeiro o espelho síncrono: mesmo que o app morra no próximo
+  // instante, a edição já está no aparelho.
+  saveSnapshotMirror(detail)
   try {
     await db.sessionSnapshots.put({
       sessionId: detail.id,
@@ -630,25 +685,55 @@ export async function saveSessionSnapshot(
 export async function loadSessionSnapshot(
   sessionId: string,
 ): Promise<SessionDetail | null> {
+  const mirror = loadSnapshotMirror(sessionId)
   try {
     const snapshot = await db.sessionSnapshots.get(sessionId)
-    return snapshot ? (snapshot.data as SessionDetail) : null
+    const fromDb = snapshot
+      ? {
+          updatedAt: snapshot.updatedAt,
+          detail: snapshot.data as SessionDetail,
+        }
+      : null
+    if (mirror && fromDb) {
+      return mirror.updatedAt >= fromDb.updatedAt
+        ? mirror.detail
+        : fromDb.detail
+    }
+    return mirror?.detail ?? fromDb?.detail ?? null
   } catch {
-    return null
+    return mirror?.detail ?? null
   }
 }
 
-/** Detalhe do servidor; sem internet, a cópia local. */
+/**
+ * Detalhe mesclado servidor × aparelho. A resposta do servidor NUNCA
+ * sobrescreve o que foi preenchido no dispositivo: o snapshot local é
+ * mesclado por cima (session-merge.ts), as diferenças voltam para a
+ * fila de sincronização e o snapshot guardado é o resultado mesclado.
+ * Sem internet, vale a cópia local.
+ */
 export async function fetchSessionDetailWithCache(
   sessionId: string,
 ): Promise<{ detail: SessionDetail | null; fromCache: boolean }> {
+  const local = await loadSessionSnapshot(sessionId)
   try {
-    const detail = await fetchSessionDetail(sessionId)
-    if (detail) await saveSessionSnapshot(detail)
-    return { detail, fromCache: false }
+    const server = await fetchSessionDetail(sessionId)
+    if (!server) return { detail: local, fromCache: local !== null }
+    const pending = await listPendingMutations()
+    const merged = mergeSessionDetail(server, local, pending)
+    await saveSessionSnapshot(merged)
+    // Rede de segurança: edição que ficou só no snapshot (app morto
+    // antes de enfileirar) volta para a fila e tenta subir agora.
+    const diffs = diffSessionMutations(server, merged)
+    for (const diff of diffs) {
+      await enqueueMutation(diff)
+    }
+    if (diffs.length > 0 && navigator.onLine) {
+      void flushPendingMutations()
+    }
+    return { detail: merged, fromCache: false }
   } catch (error) {
-    const cached = await loadSessionSnapshot(sessionId)
-    if (cached) return { detail: cached, fromCache: true }
+    if (local) return { detail: local, fromCache: true }
     throw error
   }
 }

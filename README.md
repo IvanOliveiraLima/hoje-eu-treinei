@@ -88,8 +88,10 @@ supabase db push        # aplica as migrations
 - [x] Importação de ficha em JSON validada (contrato em
       `src/domain/plan-import.ts`, RPC transacional `import_workout_plan`)
 - [ ] Importação de ficha em Markdown (convertendo para o mesmo JSON)
-- [x] Sessão copiada da ficha com carga/reps/RIR/check por série, timer de
-      descanso, pular exercício, série extra, finalizar/cancelar
+- [x] Sessão copiada da ficha com carga/reps/RIR/check por série (ou o
+      exercício inteiro de uma vez), timer de descanso global e
+      persistente com vibração em 3/2/1s e ao zerar, pular exercício,
+      série extra, finalizar/cancelar
 - [x] Histórico por dia e detalhe da sessão (somente leitura)
 - [x] Última carga/reps por exercício, pré-preenchida na sessão
 - [ ] Evolução por exercício com gráfico
@@ -98,7 +100,10 @@ supabase db push        # aplica as migrations
 - [ ] Exportação dos dados em JSON/CSV
 - [x] PWA instalável com offline mínimo da sessão: reabrir a sessão ativa
       sem internet, editar local e sincronizar depois (iniciar sessão ainda
-      exige internet)
+      exige internet). O preenchido no aparelho nunca é apagado por
+      refetch/sync: edição entra na fila antes de ir à rede, o snapshot
+      local é mesclado por cima da resposta do servidor e diferenças
+      voltam para a fila
 - [x] Aviso de nova versão do PWA: banner com "Atualizar"/"Depois", sem
       recarregar sozinho no meio do treino
 - [x] Registro retroativo: lançar um treino de um dia passado (ficha,

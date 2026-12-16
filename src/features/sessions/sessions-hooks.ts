@@ -54,10 +54,16 @@ export function useSessionDetail(sessionId: string) {
     queryKey: sessionDetailQueryKey(user?.id, sessionId),
     queryFn: () => fetchSessionDetailWithCache(sessionId),
     enabled: user !== null && sessionId.length > 0,
-    // A tela da sessão gerencia o estado localmente depois de carregar;
-    // refetch no meio do treino só atrapalharia.
+    // A tela da sessão gerencia o estado localmente depois de carregar.
+    // Nada de refetch automático por foco/reconexão no meio do treino:
+    // voltar de outro app não pode recarregar por cima do que está
+    // preenchido no aparelho. Ao remontar, busca de novo — mas a
+    // queryFn mescla o snapshot local por cima do servidor
+    // (session-merge.ts), então o preenchido nunca se apaga.
     staleTime: Infinity,
     refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
+    refetchOnMount: 'always',
   })
 }
 

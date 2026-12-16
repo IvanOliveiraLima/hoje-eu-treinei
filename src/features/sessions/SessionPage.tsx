@@ -8,11 +8,9 @@ import {
   LoaderCircle,
   Plus,
   SkipForward,
-  Timer,
   Trash2,
   TriangleAlert,
   Undo2,
-  X,
 } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
@@ -57,10 +55,11 @@ import {
   neutralStartedAtIso,
   parseDecimalInput,
   parseIntegerInput,
-  restRemainingSeconds,
+  toggleExerciseSets,
   sessionProgress,
   sessionVolume,
 } from './session-utils'
+import { useRestTimer } from './rest-timer-context'
 import { persistMutation, type PersistStatus } from './sync'
 
 type SaveState = 'saving' | PersistStatus
@@ -162,18 +161,57 @@ function SetRow({
     formatDecimal(set.rir ?? last?.rir ?? null),
   )
 
-  function currentValues(): SetValues {
+  function currentValues(
+    override?: Partial<Record<string, string>>,
+  ): SetValues {
+    const load = override?.loadText ?? loadText
+    const reps = override?.repsText ?? repsText
+    const duration = override?.durationText ?? durationText
+    const rir = override?.rirText ?? rirText
     return {
-      loadKg: isDuration ? null : parseDecimalInput(loadText),
-      reps: isDuration ? null : parseIntegerInput(repsText),
-      durationSeconds: isDuration ? parseIntegerInput(durationText) : null,
-      rir: parseDecimalInput(rirText),
+      loadKg: isDuration ? null : parseDecimalInput(load),
+      reps: isDuration ? null : parseIntegerInput(reps),
+      durationSeconds: isDuration ? parseIntegerInput(duration) : null,
+      rir: parseDecimalInput(rir),
     }
   }
 
-  function emitChange() {
-    onValuesChange(set.id, currentValues())
+  function emitChange(override?: Partial<Record<string, string>>) {
+    onValuesChange(set.id, currentValues(override))
   }
+
+  // Mudança vinda de fora (marcar exercício como feito preenche reps,
+  // merge com o snapshot etc.) reflete nos campos sem apagar o que
+  // está sendo digitado: só sincroniza quando o valor gravado muda.
+  const lastPropValuesRef = useRef({
+    loadKg: set.loadKg,
+    reps: set.reps,
+    durationSeconds: set.durationSeconds,
+    rir: set.rir,
+  })
+  useEffect(() => {
+    const previous = lastPropValuesRef.current
+    if (set.loadKg !== previous.loadKg) {
+      setLoadText(formatDecimal(set.loadKg))
+    }
+    if (set.reps !== previous.reps) {
+      setRepsText(set.reps === null ? '' : String(set.reps))
+    }
+    if (set.durationSeconds !== previous.durationSeconds) {
+      setDurationText(
+        set.durationSeconds === null ? '' : String(set.durationSeconds),
+      )
+    }
+    if (set.rir !== previous.rir) {
+      setRirText(formatDecimal(set.rir))
+    }
+    lastPropValuesRef.current = {
+      loadKg: set.loadKg,
+      reps: set.reps,
+      durationSeconds: set.durationSeconds,
+      rir: set.rir,
+    }
+  }, [set.loadKg, set.reps, set.durationSeconds, set.rir])
 
   const sideLabel =
     set.side === 'left' ? 'Esq.' : set.side === 'right' ? 'Dir.' : null
@@ -221,6 +259,7 @@ function SetRow({
             aria-label={`Carga da série ${set.setNumber} em kg`}
             onChange={(event) => {
               setLoadText(event.target.value)
+              emitChange({ loadText: event.target.value })
             }}
             onBlur={() => {
               emitChange()
@@ -242,7 +281,10 @@ function SetRow({
             value={durationText}
             disabled={readOnly}
             aria-label={`Duração da série ${set.setNumber} em segundos`}
-            onChange={(event) => setDurationText(event.target.value)}
+            onChange={(event) => {
+              setDurationText(event.target.value)
+              emitChange({ durationText: event.target.value })
+            }}
             onBlur={() => {
               emitChange()
               onCommit(set, currentValues())
@@ -256,7 +298,10 @@ function SetRow({
             value={repsText}
             disabled={readOnly}
             aria-label={`Repetições da série ${set.setNumber}`}
-            onChange={(event) => setRepsText(event.target.value)}
+            onChange={(event) => {
+              setRepsText(event.target.value)
+              emitChange({ repsText: event.target.value })
+            }}
             onBlur={() => {
               emitChange()
               onCommit(set, currentValues())
@@ -276,7 +321,10 @@ function SetRow({
           value={rirText}
           disabled={readOnly}
           aria-label={`RIR da série ${set.setNumber}`}
-          onChange={(event) => setRirText(event.target.value)}
+          onChange={(event) => {
+            setRirText(event.target.value)
+            emitChange({ rirText: event.target.value })
+          }}
           onBlur={() => {
             emitChange()
             onCommit(set, currentValues())
@@ -322,80 +370,6 @@ function SetRow({
   )
 }
 
-function RestTimer({
-  endsAt,
-  totalSeconds,
-  onCancel,
-}: {
-  endsAt: number
-  totalSeconds: number
-  onCancel: () => void
-}) {
-  const [now, setNow] = useState(() => Date.now())
-  const vibratedRef = useRef(false)
-
-  useEffect(() => {
-    const interval = window.setInterval(() => setNow(Date.now()), 250)
-    return () => window.clearInterval(interval)
-  }, [])
-
-  const remaining = restRemainingSeconds(endsAt, now)
-
-  useEffect(() => {
-    if (remaining === 0 && !vibratedRef.current) {
-      vibratedRef.current = true
-      navigator.vibrate?.([200, 100, 200])
-    }
-  }, [remaining])
-
-  const fraction = totalSeconds > 0 ? Math.min(1, remaining / totalSeconds) : 0
-
-  return (
-    <div
-      role="timer"
-      aria-label={`Descanso: ${remaining} segundos restantes`}
-      className={cn(
-        'fixed inset-x-4 bottom-24 z-20 mx-auto flex max-w-xl items-center gap-3 rounded-xl border p-3 shadow-lg',
-        remaining === 0
-          ? 'border-primary bg-primary text-primary-foreground'
-          : 'border-border bg-card',
-      )}
-    >
-      <Timer className="size-6 shrink-0" />
-      <div className="flex min-w-0 flex-1 flex-col gap-1.5">
-        <p className="text-sm font-semibold">
-          {remaining === 0
-            ? 'Descanso acabou. Bora pra próxima!'
-            : `Descanso: ${formatClock(remaining)}`}
-        </p>
-        <div
-          className={cn(
-            'h-1.5 overflow-hidden rounded-full',
-            remaining === 0 ? 'bg-primary-foreground/30' : 'bg-secondary',
-          )}
-        >
-          <div
-            className={cn(
-              'h-full rounded-full transition-[width] duration-300',
-              remaining === 0 ? 'bg-primary-foreground' : 'bg-primary',
-            )}
-            style={{ width: `${fraction * 100}%` }}
-          />
-        </div>
-      </div>
-      <Button
-        variant={remaining === 0 ? 'secondary' : 'outline'}
-        size="sm"
-        onClick={onCancel}
-        className="shrink-0"
-      >
-        <X />
-        {remaining === 0 ? 'Fechar' : 'Pular'}
-      </Button>
-    </div>
-  )
-}
-
 export function SessionExerciseCard({
   exercise,
   inSuperset,
@@ -405,6 +379,7 @@ export function SessionExerciseCard({
   onCommitSet,
   onToggleSet,
   onToggleSkip,
+  onToggleExerciseDone,
   onNotesCommit,
   onAddSet,
   onRemoveSet,
@@ -421,12 +396,15 @@ export function SessionExerciseCard({
     values: SetValues,
   ) => void
   onToggleSkip: (exercise: SessionExerciseDetail) => void
+  onToggleExerciseDone: (exercise: SessionExerciseDetail) => void
   onNotesCommit: (exercise: SessionExerciseDetail, notes: string) => void
   onAddSet: (exercise: SessionExerciseDetail) => void
   onRemoveSet: (exercise: SessionExerciseDetail, set: SessionSetDetail) => void
 }) {
   const [notes, setNotes] = useState(exercise.notes ?? '')
   const skipped = exercise.status === 'skipped'
+  const allSetsDone =
+    exercise.sets.length > 0 && exercise.sets.every((set) => set.isCompleted)
   const details = formatPrescriptionDetails({
     targetSets: exercise.targetSets ?? exercise.sets.length,
     targetRepsMin: exercise.targetRepsMin,
@@ -454,6 +432,31 @@ export function SessionExerciseCard({
               </span>
             )}
           </CardTitle>
+          {!readOnly && !skipped && (
+            <button
+              type="button"
+              onClick={() => onToggleExerciseDone(exercise)}
+              aria-pressed={allSetsDone}
+              aria-label={
+                allSetsDone
+                  ? `Desmarcar exercício ${exercise.exerciseName}`
+                  : `Marcar exercício ${exercise.exerciseName} como feito`
+              }
+              title={
+                allSetsDone
+                  ? 'Desmarcar exercício'
+                  : 'Marcar exercício como feito (todas as séries)'
+              }
+              className={cn(
+                'flex size-11 shrink-0 items-center justify-center rounded-full border-2 transition-colors',
+                allSetsDone
+                  ? 'border-primary bg-primary text-primary-foreground'
+                  : 'border-border text-muted-foreground hover:border-primary/60',
+              )}
+            >
+              <Check className="size-5" />
+            </button>
+          )}
           <span className="shrink-0 text-sm font-semibold text-primary">
             {formatPrescription({
               targetSets: exercise.targetSets ?? exercise.sets.length,
@@ -509,6 +512,20 @@ export function SessionExerciseCard({
 
         {!readOnly && (
           <div className="flex flex-wrap gap-2">
+            {!skipped && (
+              <Button
+                variant={allSetsDone ? 'secondary' : 'outline'}
+                size="sm"
+                className="min-h-10"
+                aria-pressed={allSetsDone}
+                onClick={() => onToggleExerciseDone(exercise)}
+              >
+                <Check />
+                {allSetsDone
+                  ? 'Desmarcar exercício'
+                  : 'Marcar exercício como feito'}
+              </Button>
+            )}
             {!skipped && (
               <Button
                 variant="outline"
@@ -570,11 +587,12 @@ function SessionEditor({
   const pendingCount = usePendingMutationsCount()
 
   const [detail, setDetail] = useState<SessionDetail>(initialDetail)
+  // Espelho síncrono do estado: handlers sempre partem da versão mais
+  // recente, sem uma edição sobrescrever a anterior por closure velha
+  // (blur + check no mesmo toque, marcar exercício inteiro etc.).
+  const detailRef = useRef<SessionDetail>(initialDetail)
+  const { startRestTimer, clearRestTimerForSession } = useRestTimer()
   const [saveStates, setSaveStates] = useState<Record<string, SaveState>>({})
-  const [restTimer, setRestTimer] = useState<{
-    endsAt: number
-    totalSeconds: number
-  } | null>(null)
   const [showFinish, setShowFinish] = useState(false)
   const [effort, setEffort] = useState<number | null>(
     initialDetail.perceivedEffort,
@@ -602,20 +620,35 @@ function SessionEditor({
   )
 
   function updateDetail(next: SessionDetail) {
-    setDetail(next)
-    void saveSessionSnapshot(next)
+    const stamped: SessionDetail = {
+      ...next,
+      updatedAt: new Date().toISOString(),
+    }
+    detailRef.current = stamped
+    setDetail(stamped)
+    // Snapshot local imediato (espelho síncrono + IndexedDB) e cache da
+    // query alinhado: sair e voltar, ou o app ser morto e reabrir,
+    // mostra exatamente o que estava preenchido no aparelho.
+    void saveSessionSnapshot(stamped)
+    queryClient.setQueryData(sessionDetailQueryKey(user?.id, stamped.id), {
+      detail: stamped,
+      fromCache: false,
+    })
   }
 
   function patchSet(
     setId: string,
     patch: Partial<SessionSetDetail>,
   ): SessionDetail {
+    const current = detailRef.current
     const next: SessionDetail = {
-      ...detail,
-      exercises: detail.exercises.map((exercise) => ({
+      ...current,
+      exercises: current.exercises.map((exercise) => ({
         ...exercise,
         sets: exercise.sets.map((set) =>
-          set.id === setId ? { ...set, ...patch } : set,
+          set.id === setId
+            ? { ...set, ...patch, updatedAt: new Date().toISOString() }
+            : set,
         ),
       })),
     }
@@ -680,9 +713,18 @@ function SessionEditor({
       exercise.restSeconds &&
       exercise.restSeconds > 0
     ) {
-      setRestTimer({
-        endsAt: Date.now() + exercise.restSeconds * 1000,
-        totalSeconds: exercise.restSeconds,
+      // Vibração curta no próprio toque: confirma a série e "arma" a
+      // vibração no Android, que pode bloquear vibrate sem gesto
+      // recente na página quando o descanso zerar.
+      try {
+        navigator.vibrate?.(15)
+      } catch {
+        // Sem suporte: segue só o aviso visual.
+      }
+      startRestTimer({
+        sessionId: detailRef.current.id,
+        workoutLabel: `${detailRef.current.workoutCode ? `${detailRef.current.workoutCode} — ` : ''}${detailRef.current.workoutName}`,
+        seconds: exercise.restSeconds,
       })
     }
   }
@@ -690,8 +732,8 @@ function SessionEditor({
   function onToggleSkip(exercise: SessionExerciseDetail) {
     const nextStatus = exercise.status === 'skipped' ? 'pending' : 'skipped'
     updateDetail({
-      ...detail,
-      exercises: detail.exercises.map((candidate) =>
+      ...detailRef.current,
+      exercises: detailRef.current.exercises.map((candidate) =>
         candidate.id === exercise.id
           ? { ...candidate, status: nextStatus }
           : candidate,
@@ -705,10 +747,84 @@ function SessionEditor({
     })
   }
 
+  /**
+   * Marca o exercício inteiro como feito (todas as séries de uma vez)
+   * ou desfaz. Preenche reps/duração vazios com a última performance
+   * ou o alvo, mantém o que foi digitado e persiste em lote pela
+   * mesma fila — útil no retroativo e para quem não marca série a
+   * série.
+   */
+  function onToggleExerciseDone(exercise: SessionExerciseDetail) {
+    const current =
+      detailRef.current.exercises.find((item) => item.id === exercise.id) ??
+      exercise
+    const allDone =
+      current.sets.length > 0 && current.sets.every((set) => set.isCompleted)
+    const completed = !allDone
+    const completedAt = retroactive
+      ? neutralStartedAtIso(detailRef.current.localDate)
+      : new Date().toISOString()
+    const nextSets = toggleExerciseSets(current, completed, completedAt).map(
+      (set) => ({ ...set, updatedAt: new Date().toISOString() }),
+    )
+    const nextStatus = completed ? 'done' : 'pending'
+
+    updateDetail({
+      ...detailRef.current,
+      exercises: detailRef.current.exercises.map((candidate) =>
+        candidate.id === exercise.id
+          ? {
+              ...candidate,
+              status: nextStatus,
+              updatedAt: new Date().toISOString(),
+              sets: nextSets,
+            }
+          : candidate,
+      ),
+    })
+
+    for (const set of nextSets) {
+      void persistSet(
+        set,
+        {
+          loadKg: set.loadKg,
+          reps: set.reps,
+          durationSeconds: set.durationSeconds,
+          rir: set.rir,
+        },
+        set.isCompleted,
+      )
+    }
+    void persistMutation({
+      entity: 'session_exercises',
+      entityId: exercise.id,
+      operation: 'update',
+      payload: { status: nextStatus },
+    })
+
+    if (
+      completed &&
+      !retroactive &&
+      exercise.restSeconds &&
+      exercise.restSeconds > 0
+    ) {
+      try {
+        navigator.vibrate?.(15)
+      } catch {
+        // Sem suporte: segue só o aviso visual.
+      }
+      startRestTimer({
+        sessionId: detailRef.current.id,
+        workoutLabel: `${detailRef.current.workoutCode ? `${detailRef.current.workoutCode} — ` : ''}${detailRef.current.workoutName}`,
+        seconds: exercise.restSeconds,
+      })
+    }
+  }
+
   function onNotesCommit(exercise: SessionExerciseDetail, notes: string) {
     updateDetail({
-      ...detail,
-      exercises: detail.exercises.map((candidate) =>
+      ...detailRef.current,
+      exercises: detailRef.current.exercises.map((candidate) =>
         candidate.id === exercise.id
           ? { ...candidate, notes: notes || null }
           : candidate,
@@ -740,8 +856,8 @@ function SessionEditor({
       notes: null,
     }))
     updateDetail({
-      ...detail,
-      exercises: detail.exercises.map((candidate) =>
+      ...detailRef.current,
+      exercises: detailRef.current.exercises.map((candidate) =>
         candidate.id === exercise.id
           ? { ...candidate, sets: [...candidate.sets, ...newSets] }
           : candidate,
@@ -754,7 +870,7 @@ function SessionEditor({
         operation: 'upsert',
         payload: {
           id: set.id,
-          user_id: detail.userId,
+          user_id: detailRef.current.userId,
           session_exercise_id: exercise.id,
           set_number: set.setNumber,
           set_type: set.setType,
@@ -768,8 +884,8 @@ function SessionEditor({
   function onRemoveSet(exercise: SessionExerciseDetail, set: SessionSetDetail) {
     if (!detail) return
     updateDetail({
-      ...detail,
-      exercises: detail.exercises.map((candidate) =>
+      ...detailRef.current,
+      exercises: detailRef.current.exercises.map((candidate) =>
         candidate.id === exercise.id
           ? {
               ...candidate,
@@ -857,7 +973,7 @@ function SessionEditor({
       notes: sessionNotes.trim() || null,
     }
     updateDetail(next)
-    setRestTimer(null)
+    clearRestTimerForSession(detail.id)
     setFinishedSummary({
       durationSeconds: Math.max(
         0,
@@ -893,6 +1009,7 @@ function SessionEditor({
           : new Date().toISOString(),
       },
     })
+    clearRestTimerForSession(detail.id)
     await invalidateSessionQueries()
     navigate('/historico', { replace: true })
   }
@@ -1058,6 +1175,7 @@ function SessionEditor({
           onCommitSet={onCommitSet}
           onToggleSet={onToggleSet}
           onToggleSkip={onToggleSkip}
+          onToggleExerciseDone={onToggleExerciseDone}
           onNotesCommit={onNotesCommit}
           onAddSet={onAddSet}
           onRemoveSet={onRemoveSet}
@@ -1178,14 +1296,6 @@ function SessionEditor({
             </Card>
           )}
         </section>
-      )}
-
-      {restTimer && !readOnly && (
-        <RestTimer
-          endsAt={restTimer.endsAt}
-          totalSeconds={restTimer.totalSeconds}
-          onCancel={() => setRestTimer(null)}
-        />
       )}
     </div>
   )

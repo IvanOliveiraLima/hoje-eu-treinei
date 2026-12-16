@@ -22,6 +22,8 @@ export interface PendingMutation {
   operation: 'upsert' | 'update' | 'delete'
   payload: Record<string, unknown>
   createdAt: number
+  /** Última edição fundida nesta linha (detecta edição durante o flush). */
+  updatedAt?: number
   attempts: number
   lastError: string | null
 }

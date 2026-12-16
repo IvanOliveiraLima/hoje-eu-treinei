@@ -207,3 +207,90 @@ export function compareSessionChronology(
   if (a.startedAt !== b.startedAt) return a.startedAt < b.startedAt ? -1 : 1
   return 0
 }
+
+/**
+ * Limiares de vibração do descanso cruzados entre duas leituras do
+ * relógio: 3, 2, 1 segundos restantes e o zero. Como o restante é
+ * recalculado pelo relógio (endAt), voltar do background pode cruzar
+ * vários limiares de uma vez — quem chama decide o padrão (se cruzou
+ * o zero, vibra forte uma vez só).
+ */
+export function restVibrationThresholdsCrossed(
+  previousRemaining: number,
+  remaining: number,
+): number[] {
+  return [3, 2, 1, 0].filter(
+    (threshold) => previousRemaining > threshold && remaining <= threshold,
+  )
+}
+
+export interface ToggleExerciseSet {
+  setNumber: number
+  side: string
+  loadKg: number | null
+  reps: number | null
+  durationSeconds: number | null
+  rir: number | null
+  isCompleted: boolean
+  completedAt: string | null
+}
+
+export interface ToggleExerciseInput<S extends ToggleExerciseSet> {
+  targetRepsMin: number | null
+  targetRepsMax: number | null
+  targetDurationSeconds: number | null
+  targetRir: number | null
+  lastPerformance: {
+    sets: {
+      setNumber: number
+      side: string
+      loadKg: number | null
+      reps: number | null
+      durationSeconds: number | null
+      rir: number | null
+    }[]
+  } | null
+  sets: S[]
+}
+
+/**
+ * Marca (ou desmarca) todas as séries do exercício de uma vez.
+ * Ao marcar, preenche o que estiver vazio com a última performance ou
+ * com o alvo da prescrição, mantendo o que já foi digitado. Ao
+ * desmarcar, só tira o check — cargas e reps digitadas ficam.
+ */
+export function toggleExerciseSets<S extends ToggleExerciseSet>(
+  exercise: ToggleExerciseInput<S>,
+  completed: boolean,
+  completedAtIso: string,
+): S[] {
+  return exercise.sets.map((set) => {
+    if (!completed) {
+      return { ...set, isCompleted: false, completedAt: null }
+    }
+    const last = exercise.lastPerformance?.sets.find(
+      (candidate) =>
+        candidate.setNumber === set.setNumber && candidate.side === set.side,
+    )
+    const isDuration =
+      exercise.targetDurationSeconds !== null && exercise.targetRepsMin === null
+    return {
+      ...set,
+      loadKg: isDuration ? set.loadKg : (set.loadKg ?? last?.loadKg ?? null),
+      reps: isDuration
+        ? set.reps
+        : (set.reps ??
+          last?.reps ??
+          exercise.targetRepsMax ??
+          exercise.targetRepsMin),
+      durationSeconds: isDuration
+        ? (set.durationSeconds ??
+          last?.durationSeconds ??
+          exercise.targetDurationSeconds)
+        : set.durationSeconds,
+      rir: set.rir ?? last?.rir ?? exercise.targetRir,
+      isCompleted: true,
+      completedAt: set.completedAt ?? completedAtIso,
+    }
+  })
+}
