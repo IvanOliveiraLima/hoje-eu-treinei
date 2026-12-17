@@ -120,7 +120,14 @@ supabase db push        # aplica as migrations
       Recharts lazy com média móvel de 7 dias no peso, meta de peso
       opcional salva no aparelho, resumo de variação e histórico com
       editar/excluir
-- [ ] Atividades avulsas (tipo, duração, observação)
+- [x] Atividades avulsas (`/atividades/nova`, card na home com resumo
+      da semana): tipos em chips (corrida, caminhada, ciclismo, Just
+      Dance, futebol, natação, dança ou outro em texto livre), data,
+      duração ("45" ou "1h30"), distância opcional em km, intensidade
+      opcional e observações; entram na linha do tempo do Histórico
+      misturadas às sessões de musculação por data, com editar/excluir,
+      sem interferir na rotação A/B/C/D (tabela `activity_logs`, sem
+      migration nova)
 - [ ] Exportação dos dados em JSON/CSV
 - [x] PWA instalável com offline mínimo da sessão: reabrir a sessão ativa
       sem internet, editar local e sincronizar depois (iniciar sessão ainda

@@ -16,6 +16,7 @@ import {
   CardHeader,
   CardTitle,
 } from '../components/ui/card'
+import { HomeActivitiesCard } from '../features/activities/HomeActivitiesCard'
 import { useAuth } from '../features/auth/auth-context'
 import { HomeMeasurementsCard } from '../features/measurements/HomeMeasurementsCard'
 import { usePlanDetail, usePlans } from '../features/plans/plans-hooks'
@@ -29,14 +30,6 @@ import {
   useLastCompletedSession,
 } from '../features/sessions/sessions-hooks'
 import { cn } from '../lib/utils'
-
-const upcomingFeatures = [
-  {
-    icon: CalendarClock,
-    title: 'Atividades avulsas',
-    description: 'Corrida, bike e outras atividades fora da musculação.',
-  },
-]
 
 function formatLocalDate(localDate: string): string {
   const [year, month, day] = localDate.split('-').map(Number)
@@ -176,6 +169,8 @@ export function HomePage() {
 
       <HomeMeasurementsCard />
 
+      <HomeActivitiesCard />
+
       <section aria-label="Atalhos">
         <Card>
           <CardHeader className="flex-row items-start gap-3 space-y-0">
@@ -222,28 +217,6 @@ export function HomePage() {
             </Link>
           </CardContent>
         </Card>
-      </section>
-
-      <section className="flex flex-col gap-3" aria-label="O que vem depois">
-        <h2 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">
-          O que vem depois
-        </h2>
-        {upcomingFeatures.map((feature) => (
-          <Card key={feature.title} className="opacity-80">
-            <CardHeader className="flex-row items-start gap-3 space-y-0">
-              <feature.icon className="mt-0.5 size-5 shrink-0 text-muted-foreground" />
-              <div className="flex flex-col gap-1.5">
-                <CardTitle>
-                  {feature.title}{' '}
-                  <span className="text-xs font-medium text-muted-foreground">
-                    (em breve)
-                  </span>
-                </CardTitle>
-                <CardDescription>{feature.description}</CardDescription>
-              </div>
-            </CardHeader>
-          </Card>
-        ))}
       </section>
     </div>
   )

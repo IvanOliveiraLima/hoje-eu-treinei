@@ -11,6 +11,10 @@ import {
   EvolutionPage,
   ExerciseEvolutionPage,
 } from '../features/evolution/EvolutionPages'
+import {
+  EditActivityPage,
+  NewActivityPage,
+} from '../features/activities/ActivityFormPage'
 import { HistoryPage } from '../features/history/HistoryPage'
 import { MeasurementsPage } from '../features/measurements/MeasurementsPage'
 import { SettingsPage } from '../features/settings/SettingsPage'
@@ -52,8 +56,12 @@ export function App() {
               element={<ExerciseEvolutionPage />}
             />
             <Route path="/medidas" element={<MeasurementsPage />} />
+            <Route path="/atividades/nova" element={<NewActivityPage />} />
+            <Route
+              path="/atividades/:id/editar"
+              element={<EditActivityPage />}
+            />
             <Route path="/configuracoes" element={<SettingsPage />} />
-            {/* Próximas etapas: /atividades... */}
           </Route>
         </Route>
 
