@@ -9,6 +9,7 @@ import {
   Plus,
   SkipForward,
   Trash2,
+  TrendingUp,
   TriangleAlert,
   Undo2,
 } from 'lucide-react'
@@ -457,6 +458,15 @@ export function SessionExerciseCard({
         )}
         {lastSummary && (
           <p className="text-sm text-muted-foreground">{lastSummary}</p>
+        )}
+        {readOnly && exercise.exerciseId && (
+          <Link
+            to={`/evolucao/${exercise.exerciseId}`}
+            className="inline-flex min-h-10 items-center gap-1.5 self-start text-sm font-medium text-primary hover:underline"
+          >
+            <TrendingUp className="size-4" aria-hidden />
+            Ver evolução do exercício
+          </Link>
         )}
       </CardHeader>
       <CardContent className="flex flex-col gap-3">

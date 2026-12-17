@@ -7,6 +7,10 @@ import {
   PlanDetailPage,
   PlansPage,
 } from '../features/plans/PlansPages'
+import {
+  EvolutionPage,
+  ExerciseEvolutionPage,
+} from '../features/evolution/EvolutionPages'
 import { HistoryPage } from '../features/history/HistoryPage'
 import { MeasurementsPage } from '../features/measurements/MeasurementsPage'
 import { SettingsPage } from '../features/settings/SettingsPage'
@@ -42,6 +46,11 @@ export function App() {
             />
             <Route path="/historico" element={<HistoryPage />} />
             <Route path="/historico/:id" element={<SessionPage />} />
+            <Route path="/evolucao" element={<EvolutionPage />} />
+            <Route
+              path="/evolucao/:exerciseId"
+              element={<ExerciseEvolutionPage />}
+            />
             <Route path="/medidas" element={<MeasurementsPage />} />
             <Route path="/configuracoes" element={<SettingsPage />} />
             {/* Próximas etapas: /atividades... */}

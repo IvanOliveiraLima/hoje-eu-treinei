@@ -8,9 +8,8 @@ direto do celular, na academia, inclusive sem internet.
 > (lista, detalhe, cadastro/edição manual versionada e importação em
 > JSON), sessão de treino com registro
 > por série (inclusive registro retroativo de um dia passado),
-> histórico, peso e medidas com gráfico, offline mínimo e aviso de
-> nova versão do PWA já funcionam; evolução por exercício entra nas
-> próximas etapas.
+> histórico, peso e medidas com gráfico, evolução por exercício,
+> offline mínimo e aviso de nova versão do PWA já funcionam.
 
 ## Stack
 
@@ -104,7 +103,13 @@ supabase db push        # aplica as migrations
       série extra, finalizar/cancelar
 - [x] Histórico por dia e detalhe da sessão (somente leitura)
 - [x] Última carga/reps por exercício, pré-preenchida na sessão
-- [ ] Evolução por exercício com gráfico
+- [x] Evolução por exercício com gráfico (`/evolucao`, atalho na home
+      e no Histórico): lista com busca, um ponto por sessão concluída
+      na data do treino (retroativa no ponto certo), carga máxima /
+      volume / 1RM estimado (Epley, rotulado), tempo ou reps para
+      exercício sem carga, direito × esquerdo no unilateral, recorde
+      pessoal, variação e sessões com as séries; Recharts lazy, sem
+      migration nova
 - [x] Peso e medidas corporais com gráfico (`/medidas`, atalho na home
       e em Ajustes): registro por data (um por tipo/data, salvar de novo
       atualiza; índice único na migration 0004), peso, braço/coxa/
@@ -145,7 +150,7 @@ src/
   app/          App, rotas e providers (QueryClient, Router)
   components/   Componentes de UI reutilizáveis (estilo shadcn/ui)
   domain/       Tipos do domínio e schema de importação de ficha
-  features/     auth, plans, sessions, history, measurements
+  features/     auth, plans, sessions, history, measurements, evolution
   hooks/        Hooks compartilhados (ex.: useOnlineStatus)
   lib/          Cliente Supabase, banco local (Dexie) e utilidades
 supabase/

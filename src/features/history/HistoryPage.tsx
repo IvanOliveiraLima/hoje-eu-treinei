@@ -1,4 +1,4 @@
-import { History, LoaderCircle, TriangleAlert } from 'lucide-react'
+import { History, LoaderCircle, TrendingUp, TriangleAlert } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { Button } from '../../components/ui/button'
 import { buttonVariants } from '../../components/ui/button-variants'
@@ -30,11 +30,24 @@ export function HistoryPage() {
 
   return (
     <div className="flex flex-col gap-5">
-      <header className="flex flex-col gap-1">
-        <h1 className="text-2xl font-bold tracking-tight">Histórico</h1>
-        <p className="text-sm text-muted-foreground">
-          Seus treinos concluídos e cancelados, do mais recente ao mais antigo.
-        </p>
+      <header className="flex flex-col gap-3">
+        <div className="flex flex-col gap-1">
+          <h1 className="text-2xl font-bold tracking-tight">Histórico</h1>
+          <p className="text-sm text-muted-foreground">
+            Seus treinos concluídos e cancelados, do mais recente ao mais
+            antigo.
+          </p>
+        </div>
+        <Link
+          to="/evolucao"
+          className={cn(
+            buttonVariants({ variant: 'outline' }),
+            'min-h-11 self-start',
+          )}
+        >
+          <TrendingUp />
+          Evolução por exercício
+        </Link>
       </header>
 
       {isLoading && (

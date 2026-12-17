@@ -32,12 +32,6 @@ import { cn } from '../lib/utils'
 
 const upcomingFeatures = [
   {
-    icon: TrendingUp,
-    title: 'Evolução por exercício',
-    description:
-      'A última carga já aparece na sessão; o gráfico de progressão vem depois.',
-  },
-  {
     icon: CalendarClock,
     title: 'Atividades avulsas',
     description: 'Corrida, bike e outras atividades fora da musculação.',
@@ -218,6 +212,13 @@ export function HomePage() {
             >
               <CalendarClock />
               Registrar treino anterior
+            </Link>
+            <Link
+              to="/evolucao"
+              className={cn(buttonVariants({ variant: 'outline' }))}
+            >
+              <TrendingUp />
+              Evolução
             </Link>
           </CardContent>
         </Card>
