@@ -1,12 +1,16 @@
 import { describe, expect, it } from 'vitest'
 import {
+  FORM_MEASUREMENT_TYPES,
   formatMeasurementDelta,
   formatMeasurementValue,
   groupMeasurementsByDate,
   measurementMeta,
+  mergeChartSeries,
+  metricGroup,
   movingAverage7,
   parseMeasurementInput,
   seriesForType,
+  sideDifference,
   summarizeSeries,
   validateMeasurementValue,
   type BodyMeasurement,
@@ -48,7 +52,9 @@ describe('validateMeasurementValue', () => {
     expect(validateMeasurementValue(measurementMeta('weight'), '700')).toMatch(
       /fora da faixa/,
     )
-    expect(validateMeasurementValue(measurementMeta('arm'), '32')).toBeNull()
+    expect(
+      validateMeasurementValue(measurementMeta('arm_right'), '32'),
+    ).toBeNull()
   })
 })
 
@@ -145,6 +151,131 @@ describe('groupMeasurementsByDate', () => {
     expect(groups[0].measurements.map((item) => item.type)).toEqual([
       'weight',
       'waist',
+    ])
+  })
+})
+
+describe('lados direito/esquerdo', () => {
+  it('formulário tem os lados e não os tipos legados sem lado', () => {
+    const formTypes = FORM_MEASUREMENT_TYPES.map((meta) => meta.type)
+    expect(formTypes).toContain('arm_right')
+    expect(formTypes).toContain('arm_left')
+    expect(formTypes).toContain('thigh_right')
+    expect(formTypes).toContain('calf_left')
+    expect(formTypes).not.toContain('arm')
+    expect(formTypes).not.toContain('thigh')
+    expect(formTypes).not.toContain('calf')
+  })
+
+  it('rótulos dos lados e do legado', () => {
+    expect(measurementMeta('arm_right').label).toBe('Braço direito')
+    expect(measurementMeta('calf_left').label).toBe('Panturrilha esquerda')
+    expect(measurementMeta('arm').label).toBe('Braço (sem lado)')
+    expect(measurementMeta('arm').legacy).toBe(true)
+  })
+
+  it('grupo do membro reúne direito, esquerdo e sem lado', () => {
+    const group = metricGroup('arm')
+    expect(group.sided).toBe(true)
+    expect(group.series.map((item) => item.type)).toEqual([
+      'arm_right',
+      'arm_left',
+      'arm',
+    ])
+  })
+
+  it('diferença entre lados usa o registro mais recente de cada um', () => {
+    const measurements = [
+      measurement({
+        localDate: '2026-12-10',
+        type: 'arm_right',
+        value: 31,
+        unit: 'cm',
+      }),
+      measurement({
+        localDate: '2026-12-17',
+        type: 'arm_right',
+        value: 32,
+        unit: 'cm',
+      }),
+      measurement({
+        localDate: '2026-12-17',
+        type: 'arm_left',
+        value: 31.5,
+        unit: 'cm',
+      }),
+      measurement({
+        localDate: '2026-12-01',
+        type: 'arm',
+        value: 30,
+        unit: 'cm',
+      }),
+    ]
+    const sides = sideDifference(measurements, metricGroup('arm'))
+    expect(sides.right?.value).toBe(32)
+    expect(sides.left?.value).toBe(31.5)
+    expect(sides.difference).toBe(0.5)
+  })
+
+  it('um lado só: diferença fica null', () => {
+    const sides = sideDifference(
+      [
+        measurement({
+          localDate: '2026-12-17',
+          type: 'thigh_left',
+          value: 54,
+          unit: 'cm',
+        }),
+      ],
+      metricGroup('thigh'),
+    )
+    expect(sides.right).toBeNull()
+    expect(sides.left?.value).toBe(54)
+    expect(sides.difference).toBeNull()
+  })
+
+  it('mergeChartSeries une as datas dos dois lados', () => {
+    const rows = mergeChartSeries([
+      {
+        label: 'Direito',
+        points: [
+          { localDate: '2026-12-10', value: 31 },
+          { localDate: '2026-12-17', value: 32 },
+        ],
+      },
+      { label: 'Esquerdo', points: [{ localDate: '2026-12-17', value: 31.5 }] },
+    ])
+    expect(rows).toEqual([
+      { localDate: '2026-12-10', values: [31, null] },
+      { localDate: '2026-12-17', values: [32, 31.5] },
+    ])
+  })
+
+  it('histórico ordena direito, esquerdo e sem lado no mesmo dia', () => {
+    const groups = groupMeasurementsByDate([
+      measurement({
+        localDate: '2026-12-17',
+        type: 'arm',
+        value: 30,
+        unit: 'cm',
+      }),
+      measurement({
+        localDate: '2026-12-17',
+        type: 'arm_left',
+        value: 31.5,
+        unit: 'cm',
+      }),
+      measurement({
+        localDate: '2026-12-17',
+        type: 'arm_right',
+        value: 32,
+        unit: 'cm',
+      }),
+    ])
+    expect(groups[0].measurements.map((item) => item.type)).toEqual([
+      'arm_right',
+      'arm_left',
+      'arm',
     ])
   })
 })

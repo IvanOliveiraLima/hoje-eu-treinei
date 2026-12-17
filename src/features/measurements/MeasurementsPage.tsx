@@ -24,17 +24,23 @@ import {
   localDateInTimezone,
 } from '../sessions/session-utils'
 import {
+  FORM_MEASUREMENT_TYPES,
   MEASUREMENT_TYPES,
+  METRIC_GROUPS,
   formatMeasurementDate,
   formatMeasurementDelta,
   formatMeasurementValue,
   groupMeasurementsByDate,
   measurementMeta,
+  metricGroup,
   parseMeasurementInput,
   seriesForType,
+  sideDifference,
   summarizeSeries,
   validateMeasurementValue,
+  type MeasurementMetricKey,
   type MeasurementType,
+  type MeasurementTypeMeta,
 } from './measurement-utils'
 import {
   useDeleteMeasurement,
@@ -95,7 +101,7 @@ export function MeasurementsPage() {
     Partial<Record<MeasurementType, string>>
   >({})
   const [savedMessage, setSavedMessage] = useState<string | null>(null)
-  const [metric, setMetric] = useState<MeasurementType>('weight')
+  const [metric, setMetric] = useState<MeasurementMetricKey>('weight')
   const [weightGoal, setWeightGoal] = useState<number | null>(loadWeightGoal)
   const [goalInput, setGoalInput] = useState(() => {
     const goal = loadWeightGoal()
@@ -104,13 +110,37 @@ export function MeasurementsPage() {
   const formRef = useRef<HTMLDivElement>(null)
 
   const all = useMemo(() => measurements ?? [], [measurements])
-  const points = useMemo(() => seriesForType(all, metric), [all, metric])
-  const summary = useMemo(() => summarizeSeries(points), [points])
+  const group = metricGroup(metric)
+  // Séries da métrica com dados (membro: direito, esquerdo, sem lado).
+  const chartSeries = useMemo(
+    () =>
+      group.series
+        .map((seriesMeta) => ({
+          label: seriesMeta.label,
+          points: seriesForType(all, seriesMeta.type),
+        }))
+        .filter((item) => item.points.length > 0),
+    [all, group],
+  )
+  const points = useMemo(() => chartSeries[0]?.points ?? [], [chartSeries])
+  const summary = useMemo(
+    () => (group.sided ? null : summarizeSeries(points)),
+    [group.sided, points],
+  )
+  const sides = useMemo(
+    () => (group.sided ? sideDifference(all, group) : null),
+    [all, group],
+  )
+  const distinctDates = new Set(
+    chartSeries.flatMap((item) => item.points.map((point) => point.localDate)),
+  ).size
   const groups = useMemo(() => groupMeasurementsByDate(all), [all])
-  const metricMeta = measurementMeta(metric)
-  const typesWithData = MEASUREMENT_TYPES.filter(
-    (meta) =>
-      meta.type === 'weight' || all.some((item) => item.type === meta.type),
+  const groupsWithData = METRIC_GROUPS.filter(
+    (item) =>
+      item.key === 'weight' ||
+      item.series.some((seriesMeta) =>
+        all.some((measurement) => measurement.type === seriesMeta.type),
+      ),
   )
 
   async function onSave() {
@@ -208,6 +238,33 @@ export function MeasurementsPage() {
     }
   }
 
+  function renderField(meta: MeasurementTypeMeta, fullWidth = false) {
+    return (
+      <label
+        key={meta.type}
+        className={cn(
+          'flex flex-col gap-1.5 text-sm font-medium',
+          fullWidth && 'col-span-2',
+        )}
+      >
+        {meta.label} ({meta.unit})
+        <Input
+          inputMode="decimal"
+          placeholder={meta.placeholder}
+          value={values[meta.type]}
+          aria-invalid={Boolean(fieldErrors[meta.type])}
+          onChange={(event) =>
+            setValues((current) => ({
+              ...current,
+              [meta.type]: event.target.value,
+            }))
+          }
+        />
+        <FieldError message={fieldErrors[meta.type]} />
+      </label>
+    )
+  }
+
   return (
     <div className="flex flex-col gap-6">
       <header className="flex flex-col gap-1">
@@ -247,27 +304,26 @@ export function MeasurementsPage() {
             </label>
 
             <div className="grid grid-cols-2 gap-3">
-              {MEASUREMENT_TYPES.map((meta) => (
-                <label
-                  key={meta.type}
-                  className="flex flex-col gap-1.5 text-sm font-medium"
-                >
-                  {meta.label} ({meta.unit})
-                  <Input
-                    inputMode="decimal"
-                    placeholder={meta.placeholder}
-                    value={values[meta.type]}
-                    aria-invalid={Boolean(fieldErrors[meta.type])}
-                    onChange={(event) =>
-                      setValues((current) => ({
-                        ...current,
-                        [meta.type]: event.target.value,
-                      }))
-                    }
-                  />
-                  <FieldError message={fieldErrors[meta.type]} />
-                </label>
-              ))}
+              {FORM_MEASUREMENT_TYPES.map((meta) => {
+                // Membro: direito e esquerdo sempre na mesma linha.
+                if (meta.type.endsWith('_left')) return null
+                if (meta.type.endsWith('_right')) {
+                  const leftMeta = FORM_MEASUREMENT_TYPES.find(
+                    (item) =>
+                      item.type === meta.type.replace('_right', '_left'),
+                  )
+                  return (
+                    <div
+                      key={meta.type}
+                      className="col-span-2 grid grid-cols-2 gap-3"
+                    >
+                      {renderField(meta)}
+                      {leftMeta && renderField(leftMeta)}
+                    </div>
+                  )
+                }
+                return renderField(meta, meta.type === 'weight')
+              })}
             </div>
 
             <label className="flex flex-col gap-1.5 text-sm font-medium">
@@ -304,9 +360,11 @@ export function MeasurementsPage() {
             <div className="flex flex-col gap-1.5">
               <CardTitle>Evolução</CardTitle>
               <CardDescription>
-                {summary
-                  ? `Último registro de ${metricMeta.label.toLowerCase()}: ${formatMeasurementValue(summary.latest.value, metricMeta.unit)} em ${formatMeasurementDate(summary.latest.localDate, 'weekday')}.`
-                  : 'Registre seu peso de hoje para começar a curva.'}
+                {group.sided
+                  ? `Direito e esquerdo de ${group.label.toLowerCase()} no mesmo gráfico, para acompanhar a proporção entre os lados.`
+                  : summary
+                    ? `Último registro de ${group.label.toLowerCase()}: ${formatMeasurementValue(summary.latest.value, group.unit)} em ${formatMeasurementDate(summary.latest.localDate, 'weekday')}.`
+                    : 'Registre suas medidas de hoje para começar a curva.'}
               </CardDescription>
             </div>
             <div
@@ -314,16 +372,16 @@ export function MeasurementsPage() {
               role="group"
               aria-label="Métrica do gráfico"
             >
-              {typesWithData.map((meta) => (
+              {groupsWithData.map((item) => (
                 <Button
-                  key={meta.type}
+                  key={item.key}
                   size="sm"
-                  variant={metric === meta.type ? 'default' : 'outline'}
+                  variant={metric === item.key ? 'default' : 'outline'}
                   className="min-h-10"
-                  aria-pressed={metric === meta.type}
-                  onClick={() => setMetric(meta.type)}
+                  aria-pressed={metric === item.key}
+                  onClick={() => setMetric(item.key)}
                 >
-                  {meta.label}
+                  {item.label}
                 </Button>
               ))}
             </div>
@@ -331,13 +389,37 @@ export function MeasurementsPage() {
           <CardContent className="flex flex-col gap-4">
             {isLoading ? (
               <p className="text-sm text-muted-foreground">Carregando...</p>
-            ) : points.length === 0 ? (
+            ) : chartSeries.length === 0 ? (
               <p className="text-sm text-muted-foreground">
-                Nenhum registro de {metricMeta.label.toLowerCase()} ainda. O
-                gráfico aparece a partir do primeiro registro.
+                Nenhum registro de {group.label.toLowerCase()} ainda. O gráfico
+                aparece a partir do primeiro registro.
               </p>
             ) : (
               <>
+                {group.sided && sides && (sides.right || sides.left) && (
+                  <div className="flex flex-wrap gap-x-6 gap-y-2 text-sm">
+                    <span className="text-muted-foreground">
+                      {group.label}:{' '}
+                      <strong className="text-base text-foreground">
+                        {sides.right
+                          ? `${group.series[0].label} ${formatMeasurementValue(sides.right.value, group.unit)}`
+                          : `${group.series[0].label} —`}
+                        {' · '}
+                        {sides.left
+                          ? `${group.series[1].label} ${formatMeasurementValue(sides.left.value, group.unit)}`
+                          : `${group.series[1].label} —`}
+                      </strong>
+                    </span>
+                    {sides.difference !== null && (
+                      <span className="text-muted-foreground">
+                        diferença{' '}
+                        <strong className="text-foreground">
+                          {formatMeasurementValue(sides.difference, group.unit)}
+                        </strong>
+                      </span>
+                    )}
+                  </div>
+                )}
                 {summary && (
                   <div className="flex flex-wrap gap-x-6 gap-y-2 text-sm">
                     <span className="text-muted-foreground">
@@ -345,7 +427,7 @@ export function MeasurementsPage() {
                       <strong className="text-base text-foreground">
                         {formatMeasurementValue(
                           summary.latest.value,
-                          metricMeta.unit,
+                          group.unit,
                         )}
                       </strong>
                     </span>
@@ -353,7 +435,7 @@ export function MeasurementsPage() {
                       <span className="inline-flex items-center gap-1.5 text-muted-foreground">
                         <DeltaBadge
                           delta={summary.deltaPrevious}
-                          unit={metricMeta.unit}
+                          unit={group.unit}
                         />
                         vs. anterior
                       </span>
@@ -363,7 +445,7 @@ export function MeasurementsPage() {
                         <span className="inline-flex items-center gap-1.5 text-muted-foreground">
                           <DeltaBadge
                             delta={summary.deltaReference}
-                            unit={metricMeta.unit}
+                            unit={group.unit}
                           />
                           {summary.referenceLabel}
                         </span>
@@ -378,7 +460,7 @@ export function MeasurementsPage() {
                     )}
                   </div>
                 )}
-                {points.length === 1 ? (
+                {distinctDates === 1 ? (
                   <p className="text-sm text-muted-foreground">
                     Um registro por enquanto — a curva aparece com o segundo.
                   </p>
@@ -391,8 +473,8 @@ export function MeasurementsPage() {
                     }
                   >
                     <MeasurementChart
-                      points={points}
-                      unit={metricMeta.unit}
+                      series={chartSeries}
+                      unit={group.unit}
                       showMovingAverage={metric === 'weight'}
                       goal={metric === 'weight' ? weightGoal : null}
                     />
@@ -439,9 +521,9 @@ export function MeasurementsPage() {
         {groups.length === 0 ? (
           <Card>
             <CardContent className="pt-6 text-sm text-muted-foreground">
-              Nenhum registro ainda. Registre seu peso de hoje para começar a
-              curva — medidas de braço, peito e cintura entram quando você
-              medir.
+              Nenhum registro ainda. Registre suas medidas de hoje para começar
+              a curva — peso, braço direito e esquerdo, peito e cintura entram
+              quando você medir.
             </CardContent>
           </Card>
         ) : (

@@ -9,17 +9,29 @@ import {
  * série/variação/média móvel. Um registro por tipo e data (o cliente
  * atualiza o existente em vez de duplicar; a migration 0004 garante
  * isso no banco com índice único).
+ *
+ * Membros (braço, coxa, panturrilha) têm lado direito/esquerdo como
+ * tipos próprios (`arm_right`/`arm_left` etc., migration 0005), para
+ * acompanhar a proporção entre os lados. Os tipos antigos sem lado
+ * (`arm`, `thigh`, `calf`) continuam aceitos para registros legados:
+ * aparecem como "(sem lado)" e nunca ganham um lado inventado.
  */
 
 export type MeasurementType =
   | 'weight'
   | 'body_fat'
   | 'arm'
+  | 'arm_right'
+  | 'arm_left'
   | 'chest'
   | 'waist'
   | 'hip'
   | 'thigh'
+  | 'thigh_right'
+  | 'thigh_left'
   | 'calf'
+  | 'calf_right'
+  | 'calf_left'
   | 'neck'
 
 export type MeasurementUnit = 'kg' | 'cm' | '%'
@@ -32,6 +44,8 @@ export interface MeasurementTypeMeta {
   min: number
   max: number
   placeholder: string
+  /** Tipo antigo sem lado: só exibição/edição de registro legado. */
+  legacy?: boolean
 }
 
 export const MEASUREMENT_TYPES: MeasurementTypeMeta[] = [
@@ -44,12 +58,29 @@ export const MEASUREMENT_TYPES: MeasurementTypeMeta[] = [
     placeholder: 'Ex.: 72,5',
   },
   {
-    type: 'arm',
-    label: 'Braço',
+    type: 'arm_right',
+    label: 'Braço direito',
     unit: 'cm',
     min: 10,
     max: 80,
     placeholder: 'Ex.: 32',
+  },
+  {
+    type: 'arm_left',
+    label: 'Braço esquerdo',
+    unit: 'cm',
+    min: 10,
+    max: 80,
+    placeholder: 'Ex.: 31,5',
+  },
+  {
+    type: 'arm',
+    label: 'Braço (sem lado)',
+    unit: 'cm',
+    min: 10,
+    max: 80,
+    placeholder: 'Ex.: 32',
+    legacy: true,
   },
   {
     type: 'chest',
@@ -76,20 +107,54 @@ export const MEASUREMENT_TYPES: MeasurementTypeMeta[] = [
     placeholder: 'Ex.: 95',
   },
   {
-    type: 'thigh',
-    label: 'Coxa',
+    type: 'thigh_right',
+    label: 'Coxa direita',
     unit: 'cm',
     min: 20,
     max: 120,
     placeholder: 'Ex.: 55',
   },
   {
-    type: 'calf',
-    label: 'Panturrilha',
+    type: 'thigh_left',
+    label: 'Coxa esquerda',
+    unit: 'cm',
+    min: 20,
+    max: 120,
+    placeholder: 'Ex.: 54,5',
+  },
+  {
+    type: 'thigh',
+    label: 'Coxa (sem lado)',
+    unit: 'cm',
+    min: 20,
+    max: 120,
+    placeholder: 'Ex.: 55',
+    legacy: true,
+  },
+  {
+    type: 'calf_right',
+    label: 'Panturrilha direita',
     unit: 'cm',
     min: 15,
     max: 80,
     placeholder: 'Ex.: 36',
+  },
+  {
+    type: 'calf_left',
+    label: 'Panturrilha esquerda',
+    unit: 'cm',
+    min: 15,
+    max: 80,
+    placeholder: 'Ex.: 35,5',
+  },
+  {
+    type: 'calf',
+    label: 'Panturrilha (sem lado)',
+    unit: 'cm',
+    min: 15,
+    max: 80,
+    placeholder: 'Ex.: 36',
+    legacy: true,
   },
   {
     type: 'neck',
@@ -108,6 +173,123 @@ export const MEASUREMENT_TYPES: MeasurementTypeMeta[] = [
     placeholder: 'Ex.: 15',
   },
 ]
+
+/** Tipos do formulário de registro (sem os legados sem lado). */
+export const FORM_MEASUREMENT_TYPES = MEASUREMENT_TYPES.filter(
+  (meta) => !meta.legacy,
+)
+
+/**
+ * Métricas do gráfico/resumo. Membro é uma métrica só, com as séries
+ * direita, esquerda e (se houver registro antigo) sem lado — é a
+ * comparação de proporção entre os lados no mesmo gráfico.
+ */
+export type MeasurementMetricKey =
+  | 'weight'
+  | 'arm'
+  | 'chest'
+  | 'waist'
+  | 'hip'
+  | 'thigh'
+  | 'calf'
+  | 'neck'
+  | 'body_fat'
+
+export interface MetricSeriesMeta {
+  type: MeasurementType
+  /** Rótulo da série no gráfico: "Direito", "Esquerdo", "Sem lado". */
+  label: string
+}
+
+export interface MetricGroup {
+  key: MeasurementMetricKey
+  label: string
+  unit: MeasurementUnit
+  series: MetricSeriesMeta[]
+  /** Membro com direito/esquerdo (resumo mostra a diferença). */
+  sided: boolean
+}
+
+export const METRIC_GROUPS: MetricGroup[] = [
+  {
+    key: 'weight',
+    label: 'Peso',
+    unit: 'kg',
+    series: [{ type: 'weight', label: 'Peso' }],
+    sided: false,
+  },
+  {
+    key: 'arm',
+    label: 'Braço',
+    unit: 'cm',
+    series: [
+      { type: 'arm_right', label: 'Direito' },
+      { type: 'arm_left', label: 'Esquerdo' },
+      { type: 'arm', label: 'Sem lado' },
+    ],
+    sided: true,
+  },
+  {
+    key: 'chest',
+    label: 'Peito',
+    unit: 'cm',
+    series: [{ type: 'chest', label: 'Peito' }],
+    sided: false,
+  },
+  {
+    key: 'waist',
+    label: 'Cintura',
+    unit: 'cm',
+    series: [{ type: 'waist', label: 'Cintura' }],
+    sided: false,
+  },
+  {
+    key: 'hip',
+    label: 'Quadril',
+    unit: 'cm',
+    series: [{ type: 'hip', label: 'Quadril' }],
+    sided: false,
+  },
+  {
+    key: 'thigh',
+    label: 'Coxa',
+    unit: 'cm',
+    series: [
+      { type: 'thigh_right', label: 'Direita' },
+      { type: 'thigh_left', label: 'Esquerda' },
+      { type: 'thigh', label: 'Sem lado' },
+    ],
+    sided: true,
+  },
+  {
+    key: 'calf',
+    label: 'Panturrilha',
+    unit: 'cm',
+    series: [
+      { type: 'calf_right', label: 'Direita' },
+      { type: 'calf_left', label: 'Esquerda' },
+      { type: 'calf', label: 'Sem lado' },
+    ],
+    sided: true,
+  },
+  {
+    key: 'neck',
+    label: 'Pescoço',
+    unit: 'cm',
+    series: [{ type: 'neck', label: 'Pescoço' }],
+    sided: false,
+  },
+  {
+    key: 'body_fat',
+    label: 'Gordura corporal',
+    unit: '%',
+    series: [{ type: 'body_fat', label: 'Gordura corporal' }],
+    sided: false,
+  },
+]
+
+export const metricGroup = (key: MeasurementMetricKey): MetricGroup =>
+  METRIC_GROUPS.find((group) => group.key === key) ?? METRIC_GROUPS[0]
 
 export const measurementMeta = (type: MeasurementType): MeasurementTypeMeta =>
   MEASUREMENT_TYPES.find((meta) => meta.type === type) ?? MEASUREMENT_TYPES[0]
@@ -251,6 +433,67 @@ export function summarizeSeries(
     deltaReference: reference ? round2(latest.value - reference.value) : null,
     referenceLabel,
   }
+}
+
+export interface SideDifference {
+  right: MeasurementPoint | null
+  left: MeasurementPoint | null
+  /** |direito − esquerdo| dos registros mais recentes de cada lado. */
+  difference: number | null
+}
+
+/**
+ * Proporção atual de um membro: valor mais recente de cada lado e a
+ * diferença entre eles. Cada lado usa seu próprio registro mais
+ * recente (medir um lado só continua valendo).
+ */
+export function sideDifference(
+  measurements: BodyMeasurement[],
+  group: MetricGroup,
+): SideDifference {
+  const latestOf = (index: number): MeasurementPoint | null => {
+    const seriesMeta = group.series[index]
+    if (!seriesMeta) return null
+    const points = seriesForType(measurements, seriesMeta.type)
+    return points.length > 0 ? points[points.length - 1] : null
+  }
+  const right = latestOf(0)
+  const left = latestOf(1)
+  return {
+    right,
+    left,
+    difference:
+      right && left ? round2(Math.abs(right.value - left.value)) : null,
+  }
+}
+
+export interface ChartSeriesInput {
+  label: string
+  points: MeasurementPoint[]
+}
+
+export interface ChartRow {
+  localDate: string
+  /** Valor por índice da série; null quando não há registro na data. */
+  values: (number | null)[]
+}
+
+/** Une as séries por data (união das datas, ordem cronológica). */
+export function mergeChartSeries(series: ChartSeriesInput[]): ChartRow[] {
+  const dates = new Set<string>()
+  for (const item of series) {
+    for (const point of item.points) dates.add(point.localDate)
+  }
+  return [...dates]
+    .sort((a, b) => (a < b ? -1 : a > b ? 1 : 0))
+    .map((localDate) => ({
+      localDate,
+      values: series.map(
+        (item) =>
+          item.points.find((point) => point.localDate === localDate)?.value ??
+          null,
+      ),
+    }))
 }
 
 function round2(value: number): number {

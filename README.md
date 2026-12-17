@@ -107,8 +107,10 @@ supabase db push        # aplica as migrations
 - [ ] Evolução por exercício com gráfico
 - [x] Peso e medidas corporais com gráfico (`/medidas`, atalho na home
       e em Ajustes): registro por data (um por tipo/data, salvar de novo
-      atualiza; índice único na migration 0004), peso/braço/peito/
-      cintura/quadril/coxa/panturrilha/pescoço/% gordura, gráfico
+      atualiza; índice único na migration 0004), peso, braço/coxa/
+      panturrilha direito e esquerdo (migration 0005; registros antigos
+      sem lado preservados), peito/cintura/quadril/pescoço/% gordura,
+      gráfico direito × esquerdo por membro com diferença entre lados,
       Recharts lazy com média móvel de 7 dias no peso, meta de peso
       opcional salva no aparelho, resumo de variação e histórico com
       editar/excluir

@@ -59,7 +59,7 @@ export function HomeMeasurementsCard() {
                   )}
                 </>
               ) : (
-                'Registre seu peso de hoje para começar a curva.'
+                'Registre suas medidas de hoje para começar a curva.'
               )}
             </CardDescription>
           </div>
@@ -69,7 +69,7 @@ export function HomeMeasurementsCard() {
             to="/medidas"
             className={buttonVariants({ variant: 'secondary' })}
           >
-            {summary ? 'Ver evolução' : 'Registrar peso'}
+            {summary ? 'Ver evolução' : 'Registrar medidas'}
           </Link>
         </CardContent>
       </Card>
