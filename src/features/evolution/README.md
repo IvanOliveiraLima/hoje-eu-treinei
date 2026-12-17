@@ -6,6 +6,19 @@ exercício ao longo das sessões concluídas.
 
 ## Regras
 
+- A lista é agrupada por **ficha ativa → divisão (A, B, C…) →
+  exercícios na ordem da prescrição** da versão atual, em seções
+  recolhíveis (começam expandidas; buscando, tudo abre). Exercício
+  prescrito em mais de uma divisão/ficha aparece em cada lugar, com o
+  mesmo detalhe. Prescrito ainda sem registro aparece esmaecido como
+  "sem registro ainda", tocável para o estado vazio do detalhe.
+- Exercício com histórico mas fora das fichas atuais (ficha
+  antiga/arquivada, removido numa edição, alternativa executada) fica
+  na seção final **"Fora das fichas atuais"** — nada some da tela.
+  Alternativa prescrita não entra no grupo (só o exercício principal é
+  prescrição); sem ficha nenhuma, a lista é só essa seção, intitulada
+  "Exercícios registrados". A busca casa exercício, ficha e divisão
+  (código, nome e foco) e esconde grupos vazios.
 - Só entram **séries concluídas de trabalho** (`is_completed`,
   `set_type = 'working'`) de **sessões concluídas** — cancelada, em
   andamento, aquecimento e série não marcada ficam fora.

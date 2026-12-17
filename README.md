@@ -104,7 +104,8 @@ supabase db push        # aplica as migrations
 - [x] Histórico por dia e detalhe da sessão (somente leitura)
 - [x] Última carga/reps por exercício, pré-preenchida na sessão
 - [x] Evolução por exercício com gráfico (`/evolucao`, atalho na home
-      e no Histórico): lista com busca, um ponto por sessão concluída
+      e no Histórico): lista agrupada por ficha e divisão (A, B, C…)
+      com busca e seções recolhíveis, um ponto por sessão concluída
       na data do treino (retroativa no ponto certo), carga máxima /
       volume / 1RM estimado (Epley, rotulado), tempo ou reps para
       exercício sem carga, direito × esquerdo no unilateral, recorde

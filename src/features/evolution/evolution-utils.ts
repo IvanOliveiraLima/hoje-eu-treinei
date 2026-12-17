@@ -152,6 +152,171 @@ export function buildExerciseEvolutions(
 }
 
 // ---------------------------------------------------------------------
+// Agrupamento por ficha e divisão (lista da Evolução)
+// ---------------------------------------------------------------------
+
+/** Exercício prescrito numa divisão da versão atual de uma ficha. */
+export interface PlanStructureExercise {
+  exerciseId: string
+  name: string
+  position: number
+}
+
+/** Divisão/treino (A, B, C…) da versão atual de uma ficha. */
+export interface PlanStructureWorkout {
+  id: string
+  code: string
+  name: string
+  focus: string | null
+  position: number
+  exercises: PlanStructureExercise[]
+}
+
+/** Estrutura da versão atual de uma ficha ativa. */
+export interface PlanStructure {
+  id: string
+  name: string
+  workouts: PlanStructureWorkout[]
+}
+
+export interface EvolutionGroupExercise {
+  exerciseId: string
+  /** Nome da prescrição (ou do histórico, fora das fichas). */
+  name: string
+  /** Null = prescrito na ficha, mas ainda sem registro concluído. */
+  evolution: ExerciseEvolution | null
+}
+
+export interface EvolutionWorkoutGroup {
+  id: string
+  code: string
+  name: string
+  focus: string | null
+  /** "A · Superiores" */
+  label: string
+  exercises: EvolutionGroupExercise[]
+}
+
+export interface EvolutionPlanGroup {
+  id: string
+  name: string
+  workouts: EvolutionWorkoutGroup[]
+}
+
+export interface GroupedEvolutions {
+  plans: EvolutionPlanGroup[]
+  /**
+   * Com histórico, mas fora das fichas atuais: ficha antiga/arquivada,
+   * exercício removido numa edição ou alternativa executada (a
+   * alternativa prescrita não entra no grupo — só o exercício
+   * principal é prescrição; se ela foi executada, aparece aqui).
+   */
+  outside: ExerciseEvolution[]
+}
+
+export function planWorkoutLabel(workout: {
+  code: string
+  name: string
+}): string {
+  return `${workout.code} · ${workout.name}`
+}
+
+/**
+ * Agrupa a lista da Evolução por ficha → divisão → exercícios na
+ * ordem da prescrição. Exercício prescrito em mais de uma divisão ou
+ * ficha aparece em cada lugar (o detalhe é o mesmo); prescrito sem
+ * registro entra com `evolution: null`; com histórico mas fora das
+ * fichas atuais vai para `outside`, para nada sumir da tela.
+ */
+export function groupEvolutionsByPlan(
+  plans: PlanStructure[],
+  evolutions: ExerciseEvolution[],
+): GroupedEvolutions {
+  const evolutionById = new Map(
+    evolutions.map((evolution) => [evolution.exerciseId, evolution]),
+  )
+  const prescribedIds = new Set<string>()
+
+  const planGroups = plans.map((plan) => ({
+    id: plan.id,
+    name: plan.name,
+    workouts: [...plan.workouts]
+      .sort((a, b) => a.position - b.position)
+      .map((workout) => {
+        const seen = new Set<string>()
+        const exercises: EvolutionGroupExercise[] = []
+        for (const prescribed of [...workout.exercises].sort(
+          (a, b) => a.position - b.position,
+        )) {
+          // Mesmo exercício prescrito duas vezes na divisão: uma linha só.
+          if (seen.has(prescribed.exerciseId)) continue
+          seen.add(prescribed.exerciseId)
+          prescribedIds.add(prescribed.exerciseId)
+          exercises.push({
+            exerciseId: prescribed.exerciseId,
+            name: prescribed.name,
+            evolution: evolutionById.get(prescribed.exerciseId) ?? null,
+          })
+        }
+        return {
+          id: workout.id,
+          code: workout.code,
+          name: workout.name,
+          focus: workout.focus,
+          label: planWorkoutLabel(workout),
+          exercises,
+        }
+      })
+      .filter((workout) => workout.exercises.length > 0),
+  }))
+
+  return {
+    plans: planGroups.filter((plan) => plan.workouts.length > 0),
+    outside: evolutions.filter(
+      (evolution) => !prescribedIds.has(evolution.exerciseId),
+    ),
+  }
+}
+
+/**
+ * Busca sobre os grupos: casa pelo nome do exercício, da ficha ou da
+ * divisão (código, nome e foco). Casar com a ficha/divisão mantém o
+ * grupo inteiro; senão filtra os exercícios e esconde grupos vazios.
+ */
+export function filterGroupedEvolutions(
+  grouped: GroupedEvolutions,
+  search: string,
+): GroupedEvolutions {
+  const term = normalizeSearch(search)
+  if (!term) return grouped
+  const matches = (text: string) => normalizeSearch(text).includes(term)
+
+  const plans = grouped.plans.flatMap((plan) => {
+    if (matches(plan.name)) return [plan]
+    const workouts = plan.workouts.flatMap((workout) => {
+      if (
+        matches(workout.label) ||
+        matches(workout.code) ||
+        matches(workout.name) ||
+        (workout.focus !== null && matches(workout.focus))
+      ) {
+        return [workout]
+      }
+      const exercises = workout.exercises.filter((exercise) =>
+        matches(exercise.name),
+      )
+      return exercises.length > 0 ? [{ ...workout, exercises }] : []
+    })
+    return workouts.length > 0 ? [{ ...plan, workouts }] : []
+  })
+
+  return {
+    plans,
+    outside: grouped.outside.filter((evolution) => matches(evolution.name)),
+  }
+}
+
+// ---------------------------------------------------------------------
 // Métricas por sessão
 // ---------------------------------------------------------------------
 

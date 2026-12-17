@@ -5,6 +5,7 @@ import {
   type EvolutionSet,
   type ExerciseEvolution,
   type ExerciseOccurrence,
+  type PlanStructure,
 } from './evolution-utils'
 
 /**
@@ -167,4 +168,129 @@ export async function fetchExerciseEvolutions(): Promise<ExerciseEvolution[]> {
   }
 
   return buildExerciseEvolutions(occurrences)
+}
+
+interface ActivePlanRow {
+  id: string
+  name: string
+  current_version_id: string | null
+}
+
+interface PlanWorkoutRow {
+  id: string
+  plan_version_id: string
+  code: string
+  name: string
+  focus: string | null
+  position: number
+}
+
+interface PrescriptionRow {
+  plan_workout_id: string
+  exercise_id: string
+  position: number
+}
+
+/**
+ * Estrutura das fichas ativas (versão atual: divisões e exercícios
+ * prescritos, na ordem) para agrupar a lista da Evolução. Só o
+ * exercício principal entra — alternativa prescrita não é prescrição
+ * do grupo; se foi executada, aparece em "Fora das fichas atuais".
+ */
+export async function fetchActivePlanStructures(): Promise<PlanStructure[]> {
+  const db = client()
+  const { data: plans, error } = await db
+    .from('workout_plans')
+    .select('id, name, current_version_id')
+    .eq('status', 'active')
+    .order('created_at', { ascending: false })
+    .returns<ActivePlanRow[]>()
+  if (error) throw error
+
+  const versionIds = plans
+    .map((plan) => plan.current_version_id)
+    .filter((id): id is string => id !== null)
+  if (versionIds.length === 0) return []
+
+  const { data: workouts, error: workoutsError } = await db
+    .from('plan_workouts')
+    .select('id, plan_version_id, code, name, focus, position')
+    .in('plan_version_id', versionIds)
+    .order('position', { ascending: true })
+    .returns<PlanWorkoutRow[]>()
+  if (workoutsError) throw workoutsError
+  if (workouts.length === 0) return []
+
+  const prescriptions: PrescriptionRow[] = []
+  for (const chunk of chunks(
+    workouts.map((workout) => workout.id),
+    CHUNK_SIZE,
+  )) {
+    for (let from = 0; ; from += PAGE_SIZE) {
+      const { data, error: prescriptionsError } = await db
+        .from('plan_workout_exercises')
+        .select('plan_workout_id, exercise_id, position')
+        .in('plan_workout_id', chunk)
+        .order('position', { ascending: true })
+        .range(from, from + PAGE_SIZE - 1)
+        .returns<PrescriptionRow[]>()
+      if (prescriptionsError) throw prescriptionsError
+      prescriptions.push(...(data ?? []))
+      if (!data || data.length < PAGE_SIZE) break
+    }
+  }
+
+  const exerciseIds = [...new Set(prescriptions.map((p) => p.exercise_id))]
+  const nameByExerciseId = new Map<string, string>()
+  for (const chunk of chunks(exerciseIds, CHUNK_SIZE)) {
+    const { data: exercises, error: exercisesError } = await db
+      .from('exercises')
+      .select('id, name')
+      .in('id', chunk)
+      .returns<{ id: string; name: string }[]>()
+    if (exercisesError) throw exercisesError
+    for (const exercise of exercises) {
+      nameByExerciseId.set(exercise.id, exercise.name)
+    }
+  }
+
+  const workoutsByVersion = new Map<string, PlanWorkoutRow[]>()
+  for (const workout of workouts) {
+    const list = workoutsByVersion.get(workout.plan_version_id) ?? []
+    list.push(workout)
+    workoutsByVersion.set(workout.plan_version_id, list)
+  }
+  const prescriptionsByWorkout = new Map<string, PrescriptionRow[]>()
+  for (const prescription of prescriptions) {
+    const list = prescriptionsByWorkout.get(prescription.plan_workout_id) ?? []
+    list.push(prescription)
+    prescriptionsByWorkout.set(prescription.plan_workout_id, list)
+  }
+
+  return plans.flatMap((plan) => {
+    if (!plan.current_version_id) return []
+    const planWorkouts = workoutsByVersion.get(plan.current_version_id) ?? []
+    if (planWorkouts.length === 0) return []
+    return [
+      {
+        id: plan.id,
+        name: plan.name,
+        workouts: planWorkouts.map((workout) => ({
+          id: workout.id,
+          code: workout.code,
+          name: workout.name,
+          focus: workout.focus,
+          position: workout.position,
+          exercises: (prescriptionsByWorkout.get(workout.id) ?? []).map(
+            (prescription) => ({
+              exerciseId: prescription.exercise_id,
+              name:
+                nameByExerciseId.get(prescription.exercise_id) ?? 'Exercício',
+              position: prescription.position,
+            }),
+          ),
+        })),
+      },
+    ]
+  })
 }

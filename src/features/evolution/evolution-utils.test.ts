@@ -2,8 +2,10 @@ import { describe, expect, it } from 'vitest'
 import {
   buildExerciseEvolutions,
   estimatedOneRepMax,
+  filterGroupedEvolutions,
   formatMetricDelta,
   formatSet,
+  groupEvolutionsByPlan,
   lastSessionSummary,
   metricValue,
   metricsForMode,
@@ -13,6 +15,7 @@ import {
   seriesVariations,
   type EvolutionSet,
   type ExerciseOccurrence,
+  type PlanStructure,
 } from './evolution-utils'
 
 const set = (partial: Partial<EvolutionSet>): EvolutionSet => ({
@@ -238,5 +241,118 @@ describe('personalRecord e resumo da lista', () => {
     expect(normalizeSearch('  Agachamento Búlgaro ')).toBe(
       'agachamento bulgaro',
     )
+  })
+})
+
+describe('groupEvolutionsByPlan', () => {
+  const plans: PlanStructure[] = [
+    {
+      id: 'ficha-1',
+      name: 'Hipertrofia A/B/C/D',
+      workouts: [
+        {
+          id: 'w-b',
+          code: 'B',
+          name: 'Inferiores',
+          focus: 'Pernas e core',
+          position: 2,
+          exercises: [
+            { exerciseId: 'ex-agachamento', name: 'Agachamento', position: 1 },
+            // Mesmo exercício também prescrito na divisão A.
+            { exerciseId: 'ex-supino', name: 'Supino reto', position: 2 },
+          ],
+        },
+        {
+          id: 'w-a',
+          code: 'A',
+          name: 'Superiores',
+          focus: 'Empurrar e puxar',
+          position: 1,
+          exercises: [
+            { exerciseId: 'ex-rosca', name: 'Rosca direta', position: 2 },
+            { exerciseId: 'ex-supino', name: 'Supino reto', position: 1 },
+            // Duplicado na mesma divisão: uma linha só.
+            { exerciseId: 'ex-supino', name: 'Supino reto', position: 3 },
+          ],
+        },
+      ],
+    },
+  ]
+
+  const evolutions = buildExerciseEvolutions([
+    occurrence({ exerciseId: 'ex-supino' }),
+    occurrence({
+      exerciseId: 'ex-antigo',
+      exerciseName: 'Crucifixo máquina',
+      sessionId: 's-2',
+      localDate: '2026-12-16',
+      startedAt: '2026-12-16T21:00:00.000Z',
+    }),
+  ])
+
+  it('agrupa ficha → divisão → exercícios na ordem da prescrição', () => {
+    const grouped = groupEvolutionsByPlan(plans, evolutions)
+
+    expect(grouped.plans).toHaveLength(1)
+    // Divisões ordenadas pela posição, não pela ordem de entrada.
+    expect(grouped.plans[0].workouts.map((w) => w.label)).toEqual([
+      'A · Superiores',
+      'B · Inferiores',
+    ])
+    const [a, b] = grouped.plans[0].workouts
+    expect(a.exercises.map((e) => e.exerciseId)).toEqual([
+      'ex-supino',
+      'ex-rosca',
+    ])
+    // Exercício em duas divisões aparece nas duas, mesmo detalhe.
+    expect(b.exercises.map((e) => e.exerciseId)).toEqual([
+      'ex-agachamento',
+      'ex-supino',
+    ])
+    expect(a.exercises[0].evolution?.exerciseId).toBe('ex-supino')
+    expect(b.exercises[1].evolution).toBe(a.exercises[0].evolution)
+  })
+
+  it('prescrito sem registro entra com evolution null; histórico fora da ficha vai para outside', () => {
+    const grouped = groupEvolutionsByPlan(plans, evolutions)
+    const [a, b] = grouped.plans[0].workouts
+    expect(a.exercises[1].evolution).toBeNull()
+    expect(b.exercises[0].evolution).toBeNull()
+    expect(grouped.outside.map((e) => e.exerciseId)).toEqual(['ex-antigo'])
+  })
+
+  it('sem ficha nenhuma, tudo com histórico cai em outside', () => {
+    const grouped = groupEvolutionsByPlan([], evolutions)
+    expect(grouped.plans).toEqual([])
+    expect(grouped.outside.map((e) => e.exerciseId)).toEqual([
+      'ex-antigo',
+      'ex-supino',
+    ])
+  })
+
+  it('busca filtra exercícios, esconde grupos vazios e casa ficha/divisão', () => {
+    const grouped = groupEvolutionsByPlan(plans, evolutions)
+
+    const byExercise = filterGroupedEvolutions(grouped, 'rosca')
+    expect(byExercise.plans[0].workouts).toHaveLength(1)
+    expect(byExercise.plans[0].workouts[0].exercises).toHaveLength(1)
+    expect(byExercise.outside).toEqual([])
+
+    // Nome da ficha mantém o grupo inteiro, sem registro inclusive.
+    const byPlan = filterGroupedEvolutions(grouped, 'hipertrofia')
+    expect(byPlan.plans[0].workouts).toHaveLength(2)
+    expect(byPlan.outside).toEqual([])
+
+    // Foco da divisão também casa e mantém a divisão inteira.
+    const byFocus = filterGroupedEvolutions(grouped, 'pernas')
+    expect(byFocus.plans[0].workouts.map((w) => w.code)).toEqual(['B'])
+    expect(byFocus.plans[0].workouts[0].exercises).toHaveLength(2)
+
+    // Busca também alcança quem está fora das fichas.
+    const outside = filterGroupedEvolutions(grouped, 'crucifixo')
+    expect(outside.plans).toEqual([])
+    expect(outside.outside).toHaveLength(1)
+
+    expect(filterGroupedEvolutions(grouped, '  ')).toBe(grouped)
   })
 })

@@ -1,5 +1,6 @@
 import {
   ArrowLeft,
+  ChevronDown,
   LoaderCircle,
   Minus,
   Search,
@@ -23,11 +24,16 @@ import { Input } from '../../components/ui/input'
 import { friendlySupabaseError } from '../../lib/errors'
 import { cn } from '../../lib/utils'
 import { formatMeasurementDate } from '../measurements/measurement-utils'
-import { useExerciseEvolutions } from './evolution-hooks'
 import {
+  useActivePlanStructures,
+  useExerciseEvolutions,
+} from './evolution-hooks'
+import {
+  filterGroupedEvolutions,
   formatMetricDelta,
   formatMetricValue,
   formatSet,
+  groupEvolutionsByPlan,
   lastSessionSummary,
   metricsForMode,
   normalizeSearch,
@@ -35,6 +41,7 @@ import {
   seriesForMetric,
   seriesVariations,
   workoutLabel,
+  type EvolutionGroupExercise,
   type EvolutionMetricKey,
   type ExerciseEvolution,
 } from './evolution-utils'
@@ -78,17 +85,135 @@ function ErrorCard({
   )
 }
 
-export function EvolutionPage() {
-  const { data: exercises, isLoading, error, refetch } = useExerciseEvolutions()
-  const [search, setSearch] = useState('')
+function ExerciseRow({ item }: { item: EvolutionGroupExercise }) {
+  const { evolution } = item
+  const last = evolution?.sessions[evolution.sessions.length - 1]
+  return (
+    <li>
+      <Link
+        to={`/evolucao/${item.exerciseId}`}
+        className="block rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      >
+        <Card
+          className={cn(
+            'transition-colors hover:border-primary/60',
+            !evolution && 'opacity-60',
+          )}
+        >
+          <CardHeader className="py-3.5">
+            <div className="flex items-start justify-between gap-3">
+              <CardTitle className="text-base">{item.name}</CardTitle>
+              <span className="shrink-0 rounded-full border border-border px-2 py-0.5 text-xs font-medium text-muted-foreground">
+                {!evolution
+                  ? 'sem registro ainda'
+                  : evolution.sessions.length === 1
+                    ? '1 sessão'
+                    : `${evolution.sessions.length} sessões`}
+              </span>
+            </div>
+            <CardDescription>
+              {evolution && last
+                ? `Última vez: ${formatMeasurementDate(last.localDate, 'weekday')} · ${lastSessionSummary(evolution)}`
+                : 'Ainda sem séries concluídas registradas.'}
+            </CardDescription>
+          </CardHeader>
+        </Card>
+      </Link>
+    </li>
+  )
+}
 
-  const filtered = useMemo(() => {
-    const term = normalizeSearch(search)
-    if (!term) return exercises ?? []
-    return (exercises ?? []).filter((exercise) =>
-      normalizeSearch(exercise.name).includes(term),
-    )
-  }, [exercises, search])
+function GroupHeader({
+  title,
+  subtitle,
+  collapsed,
+  onToggle,
+  level,
+}: {
+  title: string
+  subtitle?: string
+  collapsed: boolean
+  onToggle: () => void
+  level: 'plan' | 'workout'
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onToggle}
+      aria-expanded={!collapsed}
+      className="flex min-h-11 w-full items-center justify-between gap-3 rounded-lg px-1 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+    >
+      <span className="flex min-w-0 flex-col">
+        <span
+          className={cn(
+            'truncate',
+            level === 'plan'
+              ? 'text-lg font-bold tracking-tight'
+              : 'text-sm font-semibold uppercase tracking-wide text-muted-foreground',
+          )}
+        >
+          {title}
+        </span>
+        {subtitle && (
+          <span className="truncate text-xs text-muted-foreground">
+            {subtitle}
+          </span>
+        )}
+      </span>
+      <ChevronDown
+        className={cn(
+          'size-5 shrink-0 text-muted-foreground transition-transform',
+          collapsed && '-rotate-90',
+        )}
+        aria-hidden
+      />
+    </button>
+  )
+}
+
+export function EvolutionPage() {
+  const evolutionsQuery = useExerciseEvolutions()
+  const plansQuery = useActivePlanStructures()
+  const [search, setSearch] = useState('')
+  const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(new Set())
+
+  const exercises = evolutionsQuery.data
+  const plans = plansQuery.data
+  const isLoading = evolutionsQuery.isLoading || plansQuery.isLoading
+  const error = evolutionsQuery.error ?? plansQuery.error
+  const refetch = () => {
+    void evolutionsQuery.refetch()
+    void plansQuery.refetch()
+  }
+
+  const grouped = useMemo(
+    () =>
+      exercises && plans
+        ? filterGroupedEvolutions(
+            groupEvolutionsByPlan(plans, exercises),
+            search,
+          )
+        : null,
+    [exercises, plans, search],
+  )
+  const searching = normalizeSearch(search).length > 0
+  const hasContent =
+    grouped !== null && (grouped.plans.length > 0 || grouped.outside.length > 0)
+  const isEmpty =
+    exercises !== undefined &&
+    plans !== undefined &&
+    exercises.length === 0 &&
+    plans.length === 0
+
+  // Buscando, tudo abre: o resultado não pode ficar escondido num grupo fechado.
+  const isCollapsed = (key: string) => !searching && collapsed.has(key)
+  const toggle = (key: string) =>
+    setCollapsed((current) => {
+      const next = new Set(current)
+      if (next.has(key)) next.delete(key)
+      else next.add(key)
+      return next
+    })
 
   return (
     <div className="flex flex-col gap-5">
@@ -96,14 +221,14 @@ export function EvolutionPage() {
         <h1 className="text-2xl font-bold tracking-tight">Evolução</h1>
         <p className="text-sm text-muted-foreground">
           Carga, volume e recordes de cada exercício ao longo das sessões
-          concluídas.
+          concluídas, agrupados pela ficha e suas divisões.
         </p>
       </header>
 
       {isLoading && <LoadingCard text="Carregando a evolução…" />}
-      {error && <ErrorCard error={error} onRetry={() => void refetch()} />}
+      {error && <ErrorCard error={error} onRetry={refetch} />}
 
-      {exercises && exercises.length === 0 && (
+      {isEmpty && (
         <Card>
           <CardHeader className="flex-row items-start gap-3 space-y-0">
             <TrendingUp className="mt-0.5 size-5 shrink-0 text-primary" />
@@ -123,61 +248,127 @@ export function EvolutionPage() {
         </Card>
       )}
 
-      {exercises && exercises.length > 0 && (
+      {grouped && !isEmpty && (
         <>
           <label className="relative block">
-            <span className="sr-only">Buscar exercício</span>
+            <span className="sr-only">Buscar exercício, ficha ou divisão</span>
             <Search
               className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
               aria-hidden
             />
             <Input
               type="search"
-              placeholder="Buscar exercício…"
+              placeholder="Buscar exercício, ficha ou divisão…"
               value={search}
               onChange={(event) => setSearch(event.target.value)}
               className="pl-9"
             />
           </label>
 
-          {filtered.length === 0 ? (
+          {!hasContent ? (
             <p className="text-sm text-muted-foreground">
-              Nenhum exercício com “{search.trim()}” nas sessões concluídas.
+              Nenhum exercício com “{search.trim()}” nas fichas ou nas sessões
+              concluídas.
             </p>
           ) : (
-            <ul className="flex flex-col gap-3">
-              {filtered.map((exercise) => {
-                const last = exercise.sessions[exercise.sessions.length - 1]
+            <div className="flex flex-col gap-7">
+              {grouped.plans.map((plan) => {
+                const planKey = `plan:${plan.id}`
+                const planCollapsed = isCollapsed(planKey)
+                const total = plan.workouts.reduce(
+                  (sum, workout) => sum + workout.exercises.length,
+                  0,
+                )
+                const recorded = plan.workouts.reduce(
+                  (sum, workout) =>
+                    sum +
+                    workout.exercises.filter((exercise) => exercise.evolution)
+                      .length,
+                  0,
+                )
                 return (
-                  <li key={exercise.exerciseId}>
-                    <Link
-                      to={`/evolucao/${exercise.exerciseId}`}
-                      className="block rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                    >
-                      <Card className="transition-colors hover:border-primary/60">
-                        <CardHeader>
-                          <div className="flex items-start justify-between gap-3">
-                            <CardTitle className="text-base">
-                              {exercise.name}
-                            </CardTitle>
-                            <span className="shrink-0 rounded-full border border-border px-2 py-0.5 text-xs font-medium text-muted-foreground">
-                              {exercise.sessions.length === 1
-                                ? '1 sessão'
-                                : `${exercise.sessions.length} sessões`}
-                            </span>
+                  <section
+                    key={plan.id}
+                    aria-label={`Ficha ${plan.name}`}
+                    className="flex flex-col gap-3"
+                  >
+                    <GroupHeader
+                      level="plan"
+                      title={plan.name}
+                      subtitle={`${recorded} de ${total} exercícios com registro`}
+                      collapsed={planCollapsed}
+                      onToggle={() => toggle(planKey)}
+                    />
+                    {!planCollapsed &&
+                      plan.workouts.map((workout) => {
+                        const workoutKey = `workout:${workout.id}`
+                        const workoutCollapsed = isCollapsed(workoutKey)
+                        return (
+                          <div
+                            key={workout.id}
+                            className="flex flex-col gap-2.5"
+                          >
+                            <GroupHeader
+                              level="workout"
+                              title={workout.label}
+                              subtitle={workout.focus ?? undefined}
+                              collapsed={workoutCollapsed}
+                              onToggle={() => toggle(workoutKey)}
+                            />
+                            {!workoutCollapsed && (
+                              <ul className="flex flex-col gap-2.5">
+                                {workout.exercises.map((exercise) => (
+                                  <ExerciseRow
+                                    key={`${workout.id}:${exercise.exerciseId}`}
+                                    item={exercise}
+                                  />
+                                ))}
+                              </ul>
+                            )}
                           </div>
-                          <CardDescription>
-                            Última vez:{' '}
-                            {formatMeasurementDate(last.localDate, 'weekday')} ·{' '}
-                            {lastSessionSummary(exercise)}
-                          </CardDescription>
-                        </CardHeader>
-                      </Card>
-                    </Link>
-                  </li>
+                        )
+                      })}
+                  </section>
                 )
               })}
-            </ul>
+
+              {grouped.outside.length > 0 && (
+                <section
+                  aria-label="Fora das fichas atuais"
+                  className="flex flex-col gap-3"
+                >
+                  <GroupHeader
+                    level="plan"
+                    title={
+                      plans && plans.length > 0
+                        ? 'Fora das fichas atuais'
+                        : 'Exercícios registrados'
+                    }
+                    subtitle={
+                      plans && plans.length > 0
+                        ? 'Com histórico, mas fora da prescrição atual'
+                        : undefined
+                    }
+                    collapsed={isCollapsed('outside')}
+                    onToggle={() => toggle('outside')}
+                  />
+                  {!isCollapsed('outside') && (
+                    <ul className="flex flex-col gap-2.5">
+                      {grouped.outside.map((evolution) => (
+                        <ExerciseRow
+                          key={evolution.exerciseId}
+                          item={{
+                            exerciseId: evolution.exerciseId,
+                            name: evolution.name,
+                            evolution,
+                          }}
+                        />
+                      ))}
+                    </ul>
+                  )}
+                </section>
+              )}
+            </div>
           )}
         </>
       )}
