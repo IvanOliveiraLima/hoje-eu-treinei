@@ -8,8 +8,9 @@ direto do celular, na academia, inclusive sem internet.
 > (lista, detalhe, cadastro/edição manual versionada e importação em
 > JSON), sessão de treino com registro
 > por série (inclusive registro retroativo de um dia passado),
-> histórico, offline mínimo e aviso de nova versão do PWA já funcionam;
-> medidas e evolução com gráfico entram nas próximas etapas.
+> histórico, peso e medidas com gráfico, offline mínimo e aviso de
+> nova versão do PWA já funcionam; evolução por exercício entra nas
+> próximas etapas.
 
 ## Stack
 
@@ -104,7 +105,13 @@ supabase db push        # aplica as migrations
 - [x] Histórico por dia e detalhe da sessão (somente leitura)
 - [x] Última carga/reps por exercício, pré-preenchida na sessão
 - [ ] Evolução por exercício com gráfico
-- [ ] Peso e medidas corporais com gráfico
+- [x] Peso e medidas corporais com gráfico (`/medidas`, atalho na home
+      e em Ajustes): registro por data (um por tipo/data, salvar de novo
+      atualiza; índice único na migration 0004), peso/braço/peito/
+      cintura/quadril/coxa/panturrilha/pescoço/% gordura, gráfico
+      Recharts lazy com média móvel de 7 dias no peso, meta de peso
+      opcional salva no aparelho, resumo de variação e histórico com
+      editar/excluir
 - [ ] Atividades avulsas (tipo, duração, observação)
 - [ ] Exportação dos dados em JSON/CSV
 - [x] PWA instalável com offline mínimo da sessão: reabrir a sessão ativa

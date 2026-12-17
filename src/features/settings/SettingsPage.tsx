@@ -1,6 +1,7 @@
-import { CircleUserRound, LogOut } from 'lucide-react'
-import { useNavigate } from 'react-router-dom'
+import { CircleUserRound, LogOut, Ruler } from 'lucide-react'
+import { Link, useNavigate } from 'react-router-dom'
 import { Button } from '../../components/ui/button'
+import { buttonVariants } from '../../components/ui/button-variants'
 import {
   Card,
   CardContent,
@@ -38,6 +39,29 @@ export function SettingsPage() {
       </header>
 
       <RestAlertSettings />
+
+      <section aria-label="Peso e medidas">
+        <Card>
+          <CardHeader className="flex-row items-start gap-3 space-y-0">
+            <Ruler className="mt-0.5 size-5 shrink-0 text-primary" />
+            <div className="flex flex-col gap-1.5">
+              <CardTitle>Peso e medidas</CardTitle>
+              <CardDescription>
+                Registre peso e medidas corporais e acompanhe a evolução com
+                gráfico e meta opcional.
+              </CardDescription>
+            </div>
+          </CardHeader>
+          <CardContent>
+            <Link
+              to="/medidas"
+              className={buttonVariants({ variant: 'secondary' })}
+            >
+              Abrir peso e medidas
+            </Link>
+          </CardContent>
+        </Card>
+      </section>
 
       <section aria-label="Conta">
         <Card>

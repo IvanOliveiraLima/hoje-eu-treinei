@@ -5,7 +5,6 @@ import {
   FileUp,
   History,
   Play,
-  Ruler,
   TrendingUp,
 } from 'lucide-react'
 import { Link } from 'react-router-dom'
@@ -18,6 +17,7 @@ import {
   CardTitle,
 } from '../components/ui/card'
 import { useAuth } from '../features/auth/auth-context'
+import { HomeMeasurementsCard } from '../features/measurements/HomeMeasurementsCard'
 import { usePlanDetail, usePlans } from '../features/plans/plans-hooks'
 import { StartWorkoutButton } from '../features/sessions/StartWorkoutButton'
 import {
@@ -36,11 +36,6 @@ const upcomingFeatures = [
     title: 'Evolução por exercício',
     description:
       'A última carga já aparece na sessão; o gráfico de progressão vem depois.',
-  },
-  {
-    icon: Ruler,
-    title: 'Peso e medidas',
-    description: 'Acompanhamento corporal simples, com gráfico.',
   },
   {
     icon: CalendarClock,
@@ -184,6 +179,8 @@ export function HomePage() {
           </Card>
         </section>
       )}
+
+      <HomeMeasurementsCard />
 
       <section aria-label="Atalhos">
         <Card>
