@@ -71,7 +71,8 @@ A sessão do dia: origem na ficha (versão/treino, anulável), snapshots de
 código/nome do treino, `local_date` (data no fuso do usuário, para o
 histórico por dia), início/fim, status
 (`in_progress`/`completed`/`cancelled`), percepção de esforço e
-observações. Sessão cancelada fica marcada, não some.
+observações. Sessão cancelada fica marcada no banco, não some —
+mas não aparece no Histórico, que mostra só as concluídas.
 
 `session_exercises`: exercício na sessão com snapshot de nome e da
 prescrição, status (`pending`/`done`/`skipped`/`substituted`) — trocar

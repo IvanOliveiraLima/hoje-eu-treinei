@@ -52,18 +52,6 @@ export async function fetchActivities(): Promise<ActivityLog[]> {
   return (data ?? []).map(toActivity)
 }
 
-export async function fetchActivity(id: string): Promise<ActivityLog | null> {
-  const db = client()
-  const { data, error } = await db
-    .from('activity_logs')
-    .select(COLUMNS)
-    .eq('id', id)
-    .maybeSingle()
-    .returns<ActivityRow | null>()
-  if (error) throw error
-  return data ? toActivity(data) : null
-}
-
 export interface ActivityInput {
   activityType: string
   localDate: string
@@ -92,18 +80,6 @@ export async function createActivity(
   const { error } = await db
     .from('activity_logs')
     .insert({ user_id: userId, ...toRow(input) })
-  if (error) throw error
-}
-
-export async function updateActivity(
-  id: string,
-  input: ActivityInput,
-): Promise<void> {
-  const db = client()
-  const { error } = await db
-    .from('activity_logs')
-    .update(toRow(input))
-    .eq('id', id)
   if (error) throw error
 }
 

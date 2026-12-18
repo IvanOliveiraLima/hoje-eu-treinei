@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest'
 import {
-  durationInputValue,
   formatDistance,
   groupTimelineByDate,
   mergeTimeline,
@@ -48,13 +47,6 @@ describe('parseDurationInput', () => {
     expect(parseDurationInput('1h75')).toBeNull()
     expect(parseDurationInput('25h')).toBeNull()
     expect(parseDurationInput('-30')).toBeNull()
-  })
-
-  it('durationInputValue volta para o campo ao editar', () => {
-    expect(durationInputValue(45 * 60)).toBe('45')
-    expect(durationInputValue(90 * 60)).toBe('1h30')
-    expect(durationInputValue(60 * 60)).toBe('1h')
-    expect(durationInputValue(null)).toBe('')
   })
 })
 

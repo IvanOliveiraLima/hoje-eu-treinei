@@ -3,7 +3,9 @@
 Atividades avulsas fora da musculação (corrida, Just Dance, bike…),
 na tabela `activity_logs` da migration 0001 — sem migration nova.
 
-- Registrar/editar (`/atividades/nova`, `/atividades/:id/editar`):
+- Registrar (`/atividades/nova`): atividade feita se mantém íntegra,
+  **sem edição** depois — errou, exclui no Histórico e registra de
+  novo (link antigo de edição redireciona para o Histórico).
   tipo em chips grandes (Corrida, Caminhada, Ciclismo, Just Dance,
   Futebol, Natação, Dança ou Outro em texto livre), data (passado ok,
   futuro barrado), duração digitada como minutos ou "1h30", distância
@@ -16,6 +18,7 @@ na tabela `activity_logs` da migration 0001 — sem migration nova.
   treino" de musculação.
 - No Histórico, atividades entram na mesma linha do tempo das sessões
   de musculação, agrupadas por data e visualmente distintas (ícone do
-  tipo, selo "atividade", borda tracejada), com editar/excluir.
+  tipo, selo "atividade", borda tracejada), só com excluir
+  (confirmação).
 - Sem offline nesta tela (como medidas/evolução): registrar exige
   internet. Sem gráficos por enquanto.

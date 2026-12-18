@@ -11,10 +11,7 @@ import {
   EvolutionPage,
   ExerciseEvolutionPage,
 } from '../features/evolution/EvolutionPages'
-import {
-  EditActivityPage,
-  NewActivityPage,
-} from '../features/activities/ActivityFormPage'
+import { NewActivityPage } from '../features/activities/ActivityFormPage'
 import { HistoryPage } from '../features/history/HistoryPage'
 import { MeasurementsPage } from '../features/measurements/MeasurementsPage'
 import { SettingsPage } from '../features/settings/SettingsPage'
@@ -57,9 +54,10 @@ export function App() {
             />
             <Route path="/medidas" element={<MeasurementsPage />} />
             <Route path="/atividades/nova" element={<NewActivityPage />} />
+            {/* Atividade não é editável; link antigo cai no Histórico. */}
             <Route
               path="/atividades/:id/editar"
-              element={<EditActivityPage />}
+              element={<Navigate to="/historico" replace />}
             />
             <Route path="/configuracoes" element={<SettingsPage />} />
           </Route>

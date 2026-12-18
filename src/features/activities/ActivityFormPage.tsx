@@ -1,15 +1,9 @@
-import { ArrowLeft, LoaderCircle, TriangleAlert } from 'lucide-react'
+import { ArrowLeft } from 'lucide-react'
 import { useState } from 'react'
-import { Link, useNavigate, useParams } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { Button } from '../../components/ui/button'
 import { buttonVariants } from '../../components/ui/button-variants'
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from '../../components/ui/card'
+import { Card, CardContent } from '../../components/ui/card'
 import { FieldError, Input, Textarea } from '../../components/ui/input'
 import { friendlySupabaseError } from '../../lib/errors'
 import { cn } from '../../lib/utils'
@@ -17,13 +11,11 @@ import { localDateInTimezone } from '../sessions/session-utils'
 import {
   ACTIVITY_INTENSITIES,
   ACTIVITY_PRESETS,
-  durationInputValue,
   validateActivityForm,
   type ActivityFormErrors,
   type ActivityIntensity,
-  type ActivityLog,
 } from './activity-utils'
-import { useActivity, useSaveActivity } from './activities-hooks'
+import { useCreateActivity } from './activities-hooks'
 
 function Chip({
   selected,
@@ -52,33 +44,22 @@ function Chip({
   )
 }
 
-function ActivityForm({ initial }: { initial: ActivityLog | null }) {
+/**
+ * Só criação: atividade feita se mantém íntegra, sem edição depois.
+ * Errou no registro, exclui no Histórico e registra de novo.
+ */
+export function NewActivityPage() {
   const navigate = useNavigate()
-  const saveActivity = useSaveActivity()
+  const createActivity = useCreateActivity()
   const today = localDateInTimezone(new Date())
 
-  const initialIsPreset =
-    initial !== null &&
-    (ACTIVITY_PRESETS as readonly string[]).includes(initial.activityType)
-  const [selectedType, setSelectedType] = useState<string | null>(
-    initial === null ? null : initialIsPreset ? initial.activityType : 'Outro',
-  )
-  const [customType, setCustomType] = useState(
-    initial !== null && !initialIsPreset ? initial.activityType : '',
-  )
-  const [date, setDate] = useState(initial?.localDate ?? today)
-  const [durationText, setDurationText] = useState(
-    durationInputValue(initial?.durationSeconds ?? null),
-  )
-  const [distanceText, setDistanceText] = useState(
-    initial?.distanceMeters != null
-      ? String(initial.distanceMeters / 1000).replace('.', ',')
-      : '',
-  )
-  const [intensity, setIntensity] = useState<ActivityIntensity | null>(
-    initial?.intensity ?? null,
-  )
-  const [notes, setNotes] = useState(initial?.notes ?? '')
+  const [selectedType, setSelectedType] = useState<string | null>(null)
+  const [customType, setCustomType] = useState('')
+  const [date, setDate] = useState(today)
+  const [durationText, setDurationText] = useState('')
+  const [distanceText, setDistanceText] = useState('')
+  const [intensity, setIntensity] = useState<ActivityIntensity | null>(null)
+  const [notes, setNotes] = useState('')
   const [errors, setErrors] = useState<ActivityFormErrors>({})
   const [formError, setFormError] = useState<string | null>(null)
 
@@ -99,10 +80,7 @@ function ActivityForm({ initial }: { initial: ActivityLog | null }) {
     }
     setFormError(null)
     try {
-      await saveActivity.mutateAsync({
-        activityId: initial?.id ?? null,
-        input: { ...value, intensity },
-      })
+      await createActivity.mutateAsync({ ...value, intensity })
       navigate('/historico')
     } catch (saveError) {
       // Erro de rede não apaga o formulário: tudo continua preenchido.
@@ -127,7 +105,7 @@ function ActivityForm({ initial }: { initial: ActivityLog | null }) {
         </Link>
         <div className="flex flex-col gap-1">
           <h1 className="text-2xl font-bold tracking-tight">
-            {initial ? 'Editar atividade' : 'Registrar atividade'}
+            Registrar atividade
           </h1>
           <p className="text-sm text-muted-foreground">
             Corrida, Just Dance, bike… o que você fez fora da musculação também
@@ -251,14 +229,10 @@ function ActivityForm({ initial }: { initial: ActivityLog | null }) {
             <Button
               size="lg"
               className="min-h-12 flex-1"
-              disabled={saveActivity.isPending}
+              disabled={createActivity.isPending}
               onClick={() => void onSave()}
             >
-              {saveActivity.isPending
-                ? 'Salvando…'
-                : initial
-                  ? 'Salvar alterações'
-                  : 'Registrar atividade'}
+              {createActivity.isPending ? 'Salvando…' : 'Registrar atividade'}
             </Button>
             <Link
               to="/historico"
@@ -274,65 +248,4 @@ function ActivityForm({ initial }: { initial: ActivityLog | null }) {
       </Card>
     </div>
   )
-}
-
-export function NewActivityPage() {
-  return <ActivityForm initial={null} />
-}
-
-export function EditActivityPage() {
-  const { id = '' } = useParams()
-  const { data: activity, isLoading, error, refetch } = useActivity(id)
-
-  if (isLoading) {
-    return (
-      <Card>
-        <CardContent className="flex items-center gap-2 pt-5 text-sm text-muted-foreground">
-          <LoaderCircle className="size-4 animate-spin" />
-          Carregando a atividade…
-        </CardContent>
-      </Card>
-    )
-  }
-
-  if (error || !activity) {
-    return (
-      <Card className="border-destructive/50">
-        <CardHeader className="flex-row items-start gap-3 space-y-0">
-          <TriangleAlert className="mt-0.5 size-5 shrink-0 text-destructive" />
-          <div className="flex flex-col items-start gap-2">
-            <div className="flex flex-col gap-1.5">
-              <CardTitle>
-                {error ? 'Não deu para carregar' : 'Atividade não encontrada'}
-              </CardTitle>
-              <CardDescription>
-                {error
-                  ? friendlySupabaseError(error)
-                  : 'Ela pode ter sido excluída.'}
-              </CardDescription>
-            </div>
-            <div className="flex flex-wrap gap-2">
-              {error && (
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => void refetch()}
-                >
-                  Tentar de novo
-                </Button>
-              )}
-              <Link
-                to="/historico"
-                className={buttonVariants({ variant: 'secondary', size: 'sm' })}
-              >
-                Voltar ao histórico
-              </Link>
-            </div>
-          </div>
-        </CardHeader>
-      </Card>
-    )
-  }
-
-  return <ActivityForm key={activity.id} initial={activity} />
 }

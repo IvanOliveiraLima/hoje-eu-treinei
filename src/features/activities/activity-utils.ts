@@ -87,18 +87,6 @@ export function parseDurationInput(text: string): number | null {
   return totalMinutes * 60
 }
 
-/** Segundos -> texto para preencher o campo ao editar: 5400 -> "1h30". */
-export function durationInputValue(durationSeconds: number | null): string {
-  if (durationSeconds === null) return ''
-  const totalMinutes = Math.round(durationSeconds / 60)
-  const hours = Math.floor(totalMinutes / 60)
-  const minutes = totalMinutes % 60
-  if (hours === 0) return String(minutes)
-  return minutes === 0
-    ? `${hours}h`
-    : `${hours}h${String(minutes).padStart(2, '0')}`
-}
-
 /** Distância digitada em km (vírgula aceita) -> metros. */
 export function parseDistanceKmInput(text: string): number | null {
   const km = parseDecimalInput(text)

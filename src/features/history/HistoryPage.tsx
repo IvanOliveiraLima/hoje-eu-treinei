@@ -2,7 +2,6 @@ import {
   Dumbbell,
   History,
   LoaderCircle,
-  Pencil,
   Plus,
   Trash2,
   TrendingUp,
@@ -49,18 +48,12 @@ function SessionCard({ session }: { session: SessionSummary }) {
           ),
         )
       : null
-  const cancelled = session.status === 'cancelled'
   return (
     <Link
       to={`/historico/${session.id}`}
       className="block rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
     >
-      <Card
-        className={cn(
-          'transition-colors hover:border-primary/60',
-          cancelled && 'opacity-70',
-        )}
-      >
+      <Card className="transition-colors hover:border-primary/60">
         <CardHeader>
           <div className="flex items-start gap-3">
             <Dumbbell
@@ -73,15 +66,8 @@ function SessionCard({ session }: { session: SessionSummary }) {
                   {session.workoutCode ? `${session.workoutCode} — ` : ''}
                   {session.workoutName}
                 </CardTitle>
-                <span
-                  className={cn(
-                    'shrink-0 rounded-full border px-2 py-0.5 text-xs font-medium',
-                    cancelled
-                      ? 'border-border text-muted-foreground'
-                      : 'border-primary/50 text-primary',
-                  )}
-                >
-                  {cancelled ? 'cancelado' : 'concluído'}
+                <span className="shrink-0 rounded-full border border-primary/50 px-2 py-0.5 text-xs font-medium text-primary">
+                  concluído
                 </span>
               </div>
               <CardDescription>
@@ -158,17 +144,9 @@ function ActivityCard({ activity }: { activity: ActivityLog }) {
             {activity.notes && (
               <p className="text-sm text-muted-foreground">{activity.notes}</p>
             )}
+            {/* Atividade feita se mantém íntegra: sem edição. Errou,
+                exclui e registra de novo. */}
             <div className="flex flex-wrap gap-2 pt-1">
-              <Link
-                to={`/atividades/${activity.id}/editar`}
-                className={cn(
-                  buttonVariants({ variant: 'outline', size: 'sm' }),
-                  'min-h-11',
-                )}
-              >
-                <Pencil />
-                Editar
-              </Link>
               <Button
                 variant="ghost"
                 size="sm"
