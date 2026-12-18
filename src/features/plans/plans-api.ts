@@ -301,11 +301,20 @@ async function attachExercises(
 }
 
 /** Importa via RPC transacional e devolve o id da ficha criada. */
-export async function importPlan(plan: PlanImport): Promise<string> {
+export type PlanImportSource = 'import_json' | 'import_markdown'
+
+export async function importPlan(
+  plan: PlanImport,
+  source: PlanImportSource = 'import_json',
+): Promise<string> {
   const db = client()
-  const { data, error } = await db.rpc('import_workout_plan', {
-    p_payload: plan,
-  })
+  // p_source só vai no Markdown (migration 0007); a chamada JSON segue
+  // idêntica à de antes, sem depender da migration nova.
+  const args =
+    source === 'import_markdown'
+      ? { p_payload: plan, p_source: source }
+      : { p_payload: plan }
+  const { data, error } = await db.rpc('import_workout_plan', args)
   if (error) throw error
   return data as string
 }

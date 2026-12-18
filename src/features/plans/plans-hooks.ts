@@ -7,6 +7,7 @@ import {
   fetchPlanDetail,
   fetchPlans,
   importPlan,
+  type PlanImportSource,
   savePlan,
 } from './plans-api'
 
@@ -39,7 +40,8 @@ export function useImportPlan() {
   const { user } = useAuth()
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: (plan: PlanImport) => importPlan(plan),
+    mutationFn: (input: { plan: PlanImport; source: PlanImportSource }) =>
+      importPlan(input.plan, input.source),
     onSuccess: async () => {
       await queryClient.invalidateQueries({
         queryKey: plansQueryKey(user?.id),

@@ -6,7 +6,7 @@ direto do celular, na academia, inclusive sem internet.
 
 > **Status:** MVP em construção e publicado. Login/cadastro, fichas
 > (lista, detalhe, cadastro/edição manual versionada e importação em
-> JSON), sessão de treino com registro
+> Markdown ou JSON), sessão de treino com registro
 > por série (inclusive registro retroativo de um dia passado),
 > histórico, peso e medidas com gráfico, evolução por exercício,
 > offline mínimo e aviso de nova versão do PWA já funcionam.
@@ -44,7 +44,8 @@ falta configurar, em vez de quebrar. Com o `.env.local` preenchido,
 `/cadastro` (se a confirmação de e-mail estiver ligada no Supabase Auth,
 confirme pelo link recebido antes de entrar), importe uma ficha em
 `/fichas/importar` — o botão "Usar exemplo" preenche uma ficha de teste,
-também salva em `docs/examples/plano-exemplo.json` — e veja o detalhe
+também salva em `docs/examples/plano-exemplo.md` e
+`docs/examples/plano-exemplo.json` — e veja o detalhe
 em `/fichas`. Para o banco, aplique as migrations de
 `supabase/migrations/` e o `supabase/seed.sql` (passo a passo em
 `docs/SUPABASE_SETUP.md`).
@@ -94,7 +95,11 @@ supabase db push        # aplica as migrations
       tempo; salvar uma edição cria uma nova versão da ficha (RPC
       transacional `save_workout_plan`, migration 0003) sem tocar nas
       sessões já registradas
-- [ ] Importação de ficha em Markdown (convertendo para o mesmo JSON)
+- [x] Importação de ficha em Markdown (formato humano tolerante em
+      `plan-markdown.ts`, convertido para o mesmo payload do JSON;
+      origem `import_markdown` registrada via migration 0007;
+      formato documentado em `docs/IMPORT.md`) — com isso o MVP de
+      importação está fechado
 - [x] Sessão copiada da ficha com carga/reps/RIR/check por série (ou o
       exercício inteiro de uma vez), timer de descanso global e
       persistente com alerta em 3/2/1s e ao zerar (vibração, beep

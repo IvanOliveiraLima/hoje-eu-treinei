@@ -26,7 +26,9 @@ import { ExportPlanButton } from '../export/ExportPlanButton'
 import { StartWorkoutButton } from '../sessions/StartWorkoutButton'
 import { cn } from '../../lib/utils'
 import { examplePlan } from './example-plan'
+import { examplePlanMarkdown } from './example-plan-markdown'
 import { parsePlanImportText, type ParsePlanImportResult } from './import-plan'
+import { parsePlanMarkdown } from './plan-markdown'
 import type { PlanDetailExercise } from './plans-api'
 import {
   formatDate,
@@ -135,8 +137,9 @@ export function PlansPage() {
             <div className="flex flex-col gap-1.5">
               <CardTitle>Nenhuma ficha ainda</CardTitle>
               <CardDescription>
-                Crie sua primeira ficha manualmente ou importe em JSON. Tem um
-                exemplo pronto na tela de importação para testar o fluxo.
+                Crie sua primeira ficha manualmente ou importe em Markdown ou
+                JSON. Tem um exemplo pronto na tela de importação para testar o
+                fluxo.
               </CardDescription>
             </div>
           </CardHeader>
@@ -397,35 +400,58 @@ export function PlanDetailPage() {
   )
 }
 
+type ImportFormat = 'markdown' | 'json'
+
 export function ImportPlanPage() {
   const navigate = useNavigate()
   const importPlan = useImportPlan()
   const fileInputRef = useRef<HTMLInputElement>(null)
-  const [text, setText] = useState('')
+  const [format, setFormat] = useState<ImportFormat>('markdown')
+  const [texts, setTexts] = useState<Record<ImportFormat, string>>({
+    markdown: '',
+    json: '',
+  })
   const [result, setResult] = useState<ParsePlanImportResult | null>(null)
   const [submitError, setSubmitError] = useState<string | null>(null)
 
-  function onTextChange(value: string) {
-    setText(value)
+  const text = texts[format]
+  const isMarkdown = format === 'markdown'
+
+  function onFormatChange(next: ImportFormat) {
+    setFormat(next)
+    setResult(null)
+    setSubmitError(null)
+  }
+
+  function onTextChange(value: string, target: ImportFormat = format) {
+    setTexts((prev) => ({ ...prev, [target]: value }))
     setResult(null)
     setSubmitError(null)
   }
 
   async function onFileChange(file: File | undefined) {
     if (!file) return
-    onTextChange(await file.text())
+    // A extensão manda: .json abre no modo JSON, .md/.txt no Markdown.
+    const target: ImportFormat = /\.json$/i.test(file.name)
+      ? 'json'
+      : 'markdown'
+    setFormat(target)
+    onTextChange(await file.text(), target)
   }
 
   function onValidate() {
     setSubmitError(null)
-    setResult(parsePlanImportText(text))
+    setResult(isMarkdown ? parsePlanMarkdown(text) : parsePlanImportText(text))
   }
 
   async function onConfirm() {
     if (!result?.ok) return
     setSubmitError(null)
     try {
-      const planId = await importPlan.mutateAsync(result.data)
+      const planId = await importPlan.mutateAsync({
+        plan: result.data,
+        source: isMarkdown ? 'import_markdown' : 'import_json',
+      })
       navigate(`/fichas/${planId}`, { replace: true })
     } catch (error) {
       setSubmitError(friendlySupabaseError(error))
@@ -444,14 +470,53 @@ export function ImportPlanPage() {
 
       <PageHeader
         title="Importar ficha"
-        description="Cole o JSON da ficha ou envie um arquivo .json. A gente valida e mostra uma prévia antes de gravar."
+        description={
+          isMarkdown
+            ? 'Cole a ficha em Markdown (ex.: de uma conversa com IA) ou envie um arquivo .md. A gente valida e mostra uma prévia antes de gravar.'
+            : 'Cole o JSON da ficha ou envie um arquivo .json. A gente valida e mostra uma prévia antes de gravar.'
+        }
       />
+
+      <div
+        role="tablist"
+        aria-label="Formato da importação"
+        className="grid grid-cols-2 gap-1 rounded-lg border border-border p-1"
+      >
+        {(
+          [
+            { value: 'markdown', label: 'Markdown' },
+            { value: 'json', label: 'JSON' },
+          ] as const
+        ).map((option) => (
+          <button
+            key={option.value}
+            type="button"
+            role="tab"
+            aria-selected={format === option.value}
+            onClick={() => onFormatChange(option.value)}
+            className={cn(
+              'min-h-11 rounded-md text-sm font-medium transition-colors',
+              format === option.value
+                ? 'bg-primary text-primary-foreground'
+                : 'text-muted-foreground hover:text-foreground',
+            )}
+          >
+            {option.label}
+          </button>
+        ))}
+      </div>
 
       <div className="flex flex-wrap gap-2">
         <Button
           type="button"
           variant="secondary"
-          onClick={() => onTextChange(JSON.stringify(examplePlan, null, 2))}
+          onClick={() =>
+            onTextChange(
+              isMarkdown
+                ? examplePlanMarkdown
+                : JSON.stringify(examplePlan, null, 2),
+            )
+          }
         >
           Usar exemplo
         </Button>
@@ -461,36 +526,51 @@ export function ImportPlanPage() {
           onClick={() => fileInputRef.current?.click()}
         >
           <FileUp />
-          Enviar arquivo .json
+          {isMarkdown ? 'Enviar arquivo .md' : 'Enviar arquivo .json'}
         </Button>
         <input
           ref={fileInputRef}
           type="file"
-          accept=".json,application/json"
+          accept=".md,.markdown,.txt,.json,text/markdown,text/plain,application/json"
           className="hidden"
-          aria-label="Arquivo JSON da ficha"
+          aria-label="Arquivo da ficha"
           onChange={(event) => void onFileChange(event.target.files?.[0])}
         />
       </div>
 
       <div className="flex flex-col gap-1.5">
-        <label htmlFor="plan-json" className="text-sm font-medium">
-          JSON da ficha
+        <label htmlFor="plan-import-text" className="text-sm font-medium">
+          {isMarkdown ? 'Markdown da ficha' : 'JSON da ficha'}
         </label>
         <Textarea
-          id="plan-json"
+          id="plan-import-text"
           value={text}
           onChange={(event) => onTextChange(event.target.value)}
-          placeholder='{"formatVersion": 1, "name": "Minha ficha", "workouts": [...]}'
+          placeholder={
+            isMarkdown
+              ? '# Nome da ficha\n\n## A - Superiores\n- Supino reto | 4x8-12 | descanso 90s'
+              : '{"formatVersion": 1, "name": "Minha ficha", "workouts": [...]}'
+          }
           className="min-h-56 font-mono text-sm"
           spellCheck={false}
         />
+        {isMarkdown && (
+          <p className="text-sm text-muted-foreground">
+            Formato: <code># Nome</code>, divisões com <code>## A - Nome</code>{' '}
+            e exercícios como{' '}
+            <code>- Supino reto | 4x8-12 | descanso 90s | RIR 2</code>. Use{' '}
+            <code>+</code> no lugar do <code>-</code> para supersérie com o
+            exercício anterior.
+          </p>
+        )}
       </div>
 
       {result && !result.ok && (
         <Card className="border-destructive/50">
           <CardHeader>
-            <CardTitle>Confira o JSON</CardTitle>
+            <CardTitle>
+              {isMarkdown ? 'Confira o Markdown' : 'Confira o JSON'}
+            </CardTitle>
             <CardDescription>
               Encontramos {result.errors.length}{' '}
               {result.errors.length === 1 ? 'problema' : 'problemas'}:

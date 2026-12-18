@@ -6,8 +6,8 @@ import { z } from 'zod'
  * É o contrato entre quem gera a ficha (você à mão, um agente de IA, um
  * arquivo exportado) e o app: o payload é validado com Zod antes de
  * qualquer escrita no banco, e a importação em si é transacional.
- * A importação em Markdown, quando entrar, converte para este mesmo
- * formato antes de validar.
+ * A importação em Markdown converte para este mesmo formato antes de
+ * validar (src/features/plans/plan-markdown.ts).
  */
 
 const exercisePrescriptionSchema = z
