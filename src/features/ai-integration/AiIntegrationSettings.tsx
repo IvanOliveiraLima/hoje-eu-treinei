@@ -1,6 +1,14 @@
-import { Bot, Copy, KeyRound, LoaderCircle, ShieldBan } from 'lucide-react'
+import {
+  Bot,
+  Check,
+  Copy,
+  KeyRound,
+  LoaderCircle,
+  ShieldBan,
+  TriangleAlert,
+} from 'lucide-react'
 import { useQuery } from '@tanstack/react-query'
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Button } from '../../components/ui/button'
 import {
   Card,
@@ -20,14 +28,16 @@ import {
   gatewayUrls,
   isTokenActive,
   scopeLabel,
+  selectedScopes,
   type ApiTokenSummary,
 } from './ai-integration-utils'
 import { ProposalListItem } from './ProposalPages'
 import { usePlanProposals } from './proposals-api'
 
 /**
- * Seção "Integração com IA" das Configurações (leitura + propostas
- * de ficha com aprovação no app).
+ * Seção "Integração com IA" das Configurações (leitura, propostas
+ * de ficha com aprovação no app e registro de atividade/medida
+ * marcado com a origem).
  *
  * O usuário cria tokens pessoais (um por agente), copia as
  * instruções de conexão MCP/REST e revoga quando quiser. O token
@@ -69,9 +79,81 @@ async function copyText(text: string): Promise<boolean> {
   }
 }
 
+/**
+ * Botão de copiar com feedback no próprio botão: vira "Copiado ✓"
+ * por ~2s (pedido do Ivan — o aviso longe do botão passava
+ * despercebido). Se a cópia falhar, mostra o erro no botão e avisa
+ * para copiar manualmente. O texto do feedback também vai num
+ * aria-live para leitor de tela.
+ */
+function CopyButton({
+  label,
+  copiedLabel,
+  text,
+  variant = 'secondary',
+  onCopyError,
+}: {
+  label: string
+  copiedLabel: string
+  text: string
+  variant?: 'secondary' | 'outline'
+  onCopyError: () => void
+}) {
+  const [feedback, setFeedback] = useState<'copied' | 'error' | null>(null)
+  const timer = useRef<number | null>(null)
+
+  useEffect(
+    () => () => {
+      if (timer.current !== null) window.clearTimeout(timer.current)
+    },
+    [],
+  )
+
+  async function onClick() {
+    const copied = await copyText(text)
+    setFeedback(copied ? 'copied' : 'error')
+    if (!copied) onCopyError()
+    if (timer.current !== null) window.clearTimeout(timer.current)
+    timer.current = window.setTimeout(() => setFeedback(null), 2000)
+  }
+
+  return (
+    <>
+      <Button
+        type="button"
+        variant={variant}
+        className="min-h-11"
+        onClick={() => void onClick()}
+      >
+        {feedback === 'copied' ? (
+          <>
+            <Check /> {copiedLabel}
+          </>
+        ) : feedback === 'error' ? (
+          <>
+            <TriangleAlert /> Não consegui copiar
+          </>
+        ) : (
+          <>
+            <Copy /> {label}
+          </>
+        )}
+      </Button>
+      <span aria-live="polite" className="sr-only">
+        {feedback === 'copied'
+          ? copiedLabel
+          : feedback === 'error'
+            ? 'Não consegui copiar automaticamente. Selecione o texto e copie manualmente.'
+            : ''}
+      </span>
+    </>
+  )
+}
+
 export function AiIntegrationSettings() {
   const [name, setName] = useState('')
   const [withPropose, setWithPropose] = useState(false)
+  const [withWriteLogs, setWithWriteLogs] = useState(false)
   const [creating, setCreating] = useState(false)
   const [created, setCreated] = useState<CreatedToken | null>(null)
   const [revokingId, setRevokingId] = useState<string | null>(null)
@@ -118,7 +200,10 @@ export function AiIntegrationSettings() {
     try {
       const result = await rpcJson<CreatedToken>('create_api_token', {
         p_name: trimmed,
-        p_scopes: withPropose ? ['read', 'propose'] : ['read'],
+        p_scopes: selectedScopes({
+          propose: withPropose,
+          writeLogs: withWriteLogs,
+        }),
       })
       setCreated(result)
       setName('')
@@ -153,12 +238,9 @@ export function AiIntegrationSettings() {
     }
   }
 
-  async function onCopy(text: string, label: string) {
-    const copied = await copyText(text)
+  function onCopyError() {
     setStatus(
-      copied
-        ? `${label} copiado.`
-        : 'Não consegui copiar automaticamente — selecione o texto e copie manualmente.',
+      'Não consegui copiar automaticamente — selecione o texto e copie manualmente.',
     )
   }
 
@@ -173,11 +255,13 @@ export function AiIntegrationSettings() {
               Gere um token para o seu agente de IA ler seus treinos (fichas,
               sessões, evolução, medidas e o resumo da semana) via MCP ou REST
               e, se você marcar, propor ficha nova ou nova versão para você
-              aprovar aqui no app. Um token por agente, sem expiração — revogue
-              quando quiser. O agente nunca altera nem apaga nada direto:
-              proposta só vira ficha com a sua aprovação. Token antigo só de
-              leitura não propõe; para propor, gere um token novo com “Propor
-              ficha” marcado.
+              aprovar aqui no app e registrar atividade avulsa e medida corporal
+              em seu nome, marcados com o selo “via agente”. Um token por
+              agente, sem expiração — revogue quando quiser. O agente nunca
+              altera ficha nem apaga nada direto: proposta só vira ficha com a
+              sua aprovação, e registro dele você exclui quando quiser. Token
+              antigo sem um escopo não ganha esse escopo; para propor ou
+              registrar, gere um token novo com a caixa marcada.
             </CardDescription>
           </div>
         </CardHeader>
@@ -218,10 +302,17 @@ export function AiIntegrationSettings() {
                     className="mt-1 size-4 shrink-0"
                     checked={
                       option.scope === 'read' ||
-                      (option.scope === 'propose' && withPropose)
+                      (option.scope === 'propose' && withPropose) ||
+                      (option.scope === 'write_logs' && withWriteLogs)
                     }
                     disabled={!option.available || option.scope === 'read'}
-                    onChange={(event) => setWithPropose(event.target.checked)}
+                    onChange={(event) => {
+                      if (option.scope === 'propose') {
+                        setWithPropose(event.target.checked)
+                      } else if (option.scope === 'write_logs') {
+                        setWithWriteLogs(event.target.checked)
+                      }
+                    }}
                     aria-label={`Escopo ${option.label}`}
                   />
                   <span className="text-sm">
@@ -247,28 +338,19 @@ export function AiIntegrationSettings() {
                 {created.token}
               </code>
               <div className="flex flex-wrap gap-2">
-                <Button
-                  type="button"
-                  variant="secondary"
-                  className="min-h-11"
-                  onClick={() => void onCopy(created.token, 'Token')}
-                >
-                  <Copy /> Copiar token
-                </Button>
+                <CopyButton
+                  label="Copiar token"
+                  copiedLabel="Token copiado ✓"
+                  text={created.token}
+                  onCopyError={onCopyError}
+                />
                 {urls && (
-                  <Button
-                    type="button"
-                    variant="secondary"
-                    className="min-h-11"
-                    onClick={() =>
-                      void onCopy(
-                        connectionInstructions(urls, created.token),
-                        'Instruções de conexão',
-                      )
-                    }
-                  >
-                    <Copy /> Copiar instruções de conexão
-                  </Button>
+                  <CopyButton
+                    label="Copiar instruções de conexão"
+                    copiedLabel="Instruções copiadas ✓"
+                    text={connectionInstructions(urls, created.token)}
+                    onCopyError={onCopyError}
+                  />
                 )}
                 <Button
                   type="button"
@@ -389,19 +471,15 @@ export function AiIntegrationSettings() {
                   Authorization: Bearer het_SEU_TOKEN
                 </code>
               </p>
-              <Button
-                type="button"
-                variant="outline"
-                className="min-h-11 self-start"
-                onClick={() =>
-                  void onCopy(
-                    connectionInstructions(urls),
-                    'Instruções de conexão',
-                  )
-                }
-              >
-                <Copy /> Copiar instruções (sem o token)
-              </Button>
+              <div className="flex">
+                <CopyButton
+                  label="Copiar instruções (sem o token)"
+                  copiedLabel="Instruções copiadas ✓"
+                  text={connectionInstructions(urls)}
+                  variant="outline"
+                  onCopyError={onCopyError}
+                />
+              </div>
             </div>
           )}
 

@@ -172,6 +172,10 @@ export interface ActivityLog {
   id: string
   userId: string
   activityType: string
+  /** Origem: manual (app) ou agent (IA, write_logs). */
+  source: 'manual' | 'agent'
+  sourceTokenId: string | null
+  sourceTokenName: string | null
   localDate: string
   startedAt: string | null
   durationSeconds: number | null
@@ -186,6 +190,10 @@ export interface BodyMeasurement {
   id: string
   userId: string
   measurementType: MeasurementType
+  /** Origem: manual (app) ou agent (IA, write_logs). */
+  source: 'manual' | 'agent'
+  sourceTokenId: string | null
+  sourceTokenName: string | null
   /** kg para peso, cm para circunferências, % para gordura corporal. */
   value: number
   unit: 'kg' | 'cm' | '%'

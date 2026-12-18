@@ -139,12 +139,12 @@ export async function fetchExportData(): Promise<ExportData> {
     ),
     fetchAllRows<WithNumeric<ActivityRow, 'distance_meters'>>(
       'activity_logs',
-      'id, activity_type, local_date, started_at, duration_seconds, distance_meters, intensity, notes, created_at, updated_at',
+      'id, activity_type, source, source_token_name, local_date, started_at, duration_seconds, distance_meters, intensity, notes, created_at, updated_at',
       ['local_date', 'created_at', 'id'],
     ),
     fetchAllRows<Omit<MeasurementRow, 'value'> & { value: number | string }>(
       'body_measurements',
-      'id, measurement_type, value, unit, local_date, measured_at, notes, created_at',
+      'id, measurement_type, source, source_token_name, value, unit, local_date, measured_at, notes, created_at',
       ['local_date', 'created_at', 'id'],
     ),
     fetchAllRows<ImportBatchRow>(

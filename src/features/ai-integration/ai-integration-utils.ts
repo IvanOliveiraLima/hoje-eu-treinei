@@ -11,7 +11,7 @@ export interface ScopeOption {
   scope: ApiScope
   label: string
   description: string
-  /** Leitura e propor disponíveis; registrar chega na Fase 3. */
+  /** Todos os escopos disponíveis desde a Fase 3. */
   available: boolean
 }
 
@@ -32,10 +32,10 @@ export const SCOPE_OPTIONS: ScopeOption[] = [
   },
   {
     scope: 'write_logs',
-    label: 'Registrar',
+    label: 'Registrar atividade/medida',
     description:
-      'O agente registra atividade avulsa e medida corporal, marcados como vindos dele. Em breve.',
-    available: false,
+      'O agente registra atividade avulsa e medida corporal em seu nome, marcados como vindos dele (selo “via agente”). Não apaga nem edita histórico. Inclui a leitura.',
+    available: true,
   },
 ]
 
@@ -70,7 +70,7 @@ export function connectionInstructions(
   token: string = TOKEN_PLACEHOLDER,
 ): string {
   return [
-    'HojeEuTreinei — integração com IA (leitura; propor ficha se o token tiver o escopo propose)',
+    'HojeEuTreinei — integração com IA (leitura; propor ficha com o escopo propose; registrar atividade/medida com o escopo write_logs)',
     '',
     `Endpoint MCP (Streamable HTTP): ${urls.mcpUrl}`,
     `Header de autenticação: Authorization: Bearer ${token}`,
@@ -143,4 +143,19 @@ export function isTokenActive(
   if (token.revoked_at) return false
   if (token.expires_at && new Date(token.expires_at) <= now) return false
   return true
+}
+
+/**
+ * Escopos do token a partir das caixas da tela: leitura sempre
+ * entra (propor e registrar exigem contexto), na ordem canônica
+ * read, propose, write_logs — a mesma que o banco grava.
+ */
+export function selectedScopes(options: {
+  propose: boolean
+  writeLogs: boolean
+}): ApiScope[] {
+  const scopes: ApiScope[] = ['read']
+  if (options.propose) scopes.push('propose')
+  if (options.writeLogs) scopes.push('write_logs')
+  return scopes
 }

@@ -297,6 +297,10 @@ export const measurementMeta = (type: MeasurementType): MeasurementTypeMeta =>
 export interface BodyMeasurement {
   id: string
   type: MeasurementType
+  /** Origem do registro: manual (app) ou agent (IA, write_logs). */
+  source: 'manual' | 'agent'
+  /** Nome do agente que registrou, quando source é 'agent'. */
+  sourceTokenName: string | null
   value: number
   unit: MeasurementUnit
   localDate: string

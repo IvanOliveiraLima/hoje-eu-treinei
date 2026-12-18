@@ -19,6 +19,7 @@ import {
 import { FieldError, Input } from '../../components/ui/input'
 import { friendlySupabaseError } from '../../lib/errors'
 import { cn } from '../../lib/utils'
+import { AgentSourceBadge } from '../ai-integration/AgentSourceBadge'
 import {
   isValidLocalDate,
   localDateInTimezone,
@@ -553,8 +554,12 @@ export function MeasurementsPage() {
                         className="flex items-center justify-between gap-3 py-2.5"
                       >
                         <div className="flex min-w-0 flex-col">
-                          <span className="text-sm text-muted-foreground">
+                          <span className="flex flex-wrap items-center gap-1.5 text-sm text-muted-foreground">
                             {meta.label}
+                            <AgentSourceBadge
+                              source={item.source}
+                              sourceTokenName={item.sourceTokenName}
+                            />
                           </span>
                           {item.notes && (
                             <span className="truncate text-xs text-muted-foreground">

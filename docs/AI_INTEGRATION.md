@@ -1,9 +1,10 @@
 # Integração com IA — desenho
 
-Documento de desenho (pós-MVP). **Fases 1 e 2 implementadas**
-(tokens + leitura via MCP/REST e propostas de ficha com aprovação
-no app — ver "Status da Fase 1" e "Status da Fase 2" no fim); a
-fase 3 segue como desenho. Prioridade
+Documento de desenho (pós-MVP). **Fases 1, 2 e 3 implementadas**
+(tokens + leitura via MCP/REST, propostas de ficha com aprovação
+no app e registro de atividade/medida com marcação de origem —
+ver "Status da Fase 1", "Status da Fase 2" e "Status da Fase 3"
+no fim). OAuth 2.1 segue como evolução futura. Prioridade
 definida com o Ivan: integração com IA primeiro, depois melhorias
 visuais e relatórios. A ponte manual de hoje — exportar JSON/CSV
 ([`EXPORT.md`](EXPORT.md)) e importar ficha em Markdown/JSON
@@ -111,7 +112,7 @@ clientes MCP aceitam headers customizados na configuração do
 servidor, e o usuário cola o token uma vez. Limite assumido: quem
 tem o token age com os escopos dele até revogar — por isso escopo
 mínimo por padrão e revogação imediata (ver Segurança); por
-decisão de 2026-12-18 o token não expira por padrão. **OAuth 2.1 entra como evolução (fase 3)**, quando
+decisão de 2026-12-18 o token não expira por padrão. **OAuth 2.1 entra como evolução futura** (não entrou na Fase 3), quando
 houver usuários além do Ivan ou clientes que não aceitem header
 customizado.
 
@@ -208,19 +209,21 @@ no app, como qualquer registro.
 Mesma lógica, dois transportes. Nome da ferramenta = operação;
 REST usa `GET /v1/...` para leitura e `POST` para proposta/registro.
 
-| Ferramenta            | Escopo    | O que devolve/faz                                                                                         |
-| --------------------- | --------- | --------------------------------------------------------------------------------------------------------- |
-| `get_profile_summary` | `read`    | Nome, timezone, ficha ativa, último treino, peso atual — o "quem é" em uma chamada                        |
-| `list_plans`          | `read`    | Fichas (ativas e arquivadas) com versão atual e divisões, sem prescrição completa                         |
-| `get_plan`            | `read`    | Uma ficha na versão atual, divisões e prescrições (formato da exportação individual)                      |
-| `list_sessions`       | `read`    | Sessões com filtros de data e status; resumo por sessão, sem séries                                       |
-| `get_session`         | `read`    | Uma sessão com exercícios e séries                                                                        |
-| `exercise_evolution`  | `read`    | Série histórica de um exercício (carga máx./volume/1RM estimado), como na tela Evolução                   |
-| `list_measurements`   | `read`    | Medidas por tipo e período                                                                                |
-| `list_activities`     | `read`    | Atividades avulsas por período                                                                            |
-| `weekly_summary`      | `read`    | Agregado pronto para check-in: treinos da semana, volume, atividades, peso e variação vs. semana anterior |
-| `propose_plan`        | `propose` | Cria proposta (payload Markdown ou JSON + título/resumo/justificativa); devolve o id e o status `pending` |
-| `list_my_proposals`   | `propose` | Propostas do token/usuário e seus status (para o agente saber se foi aprovada)                            |
+| Ferramenta            | Escopo       | O que devolve/faz                                                                                         |
+| --------------------- | ------------ | --------------------------------------------------------------------------------------------------------- |
+| `get_profile_summary` | `read`       | Nome, timezone, ficha ativa, último treino, peso atual — o "quem é" em uma chamada                        |
+| `list_plans`          | `read`       | Fichas (ativas e arquivadas) com versão atual e divisões, sem prescrição completa                         |
+| `get_plan`            | `read`       | Uma ficha na versão atual, divisões e prescrições (formato da exportação individual)                      |
+| `list_sessions`       | `read`       | Sessões com filtros de data e status; resumo por sessão, sem séries                                       |
+| `get_session`         | `read`       | Uma sessão com exercícios e séries                                                                        |
+| `exercise_evolution`  | `read`       | Série histórica de um exercício (carga máx./volume/1RM estimado), como na tela Evolução                   |
+| `list_measurements`   | `read`       | Medidas por tipo e período                                                                                |
+| `list_activities`     | `read`       | Atividades avulsas por período                                                                            |
+| `weekly_summary`      | `read`       | Agregado pronto para check-in: treinos da semana, volume, atividades, peso e variação vs. semana anterior |
+| `propose_plan`        | `propose`    | Cria proposta (payload Markdown ou JSON + título/resumo/justificativa); devolve o id e o status `pending` |
+| `list_my_proposals`   | `propose`    | Propostas do token/usuário e seus status (para o agente saber se foi aprovada)                            |
+| `log_activity`        | `write_logs` | Registra atividade avulsa marcada como vinda do agente; idempotente com `client_request_id`               |
+| `log_measurements`    | `write_logs` | Registra medidas (upsert por tipo/data) marcadas com a origem; devolve o valor anterior substituído       |
 
 Convenções:
 
@@ -334,16 +337,17 @@ front e duplicá-lo na Edge Function criaria duas fontes de verdade;
 agentes que preferirem Markdown podem gerá-lo para o usuário colar
 em Fichas → Importar, como hoje. Detalhes em "Status da Fase 2".
 
-### Fase 3 — Escrita de registros + OAuth
+### Fase 3 — Escrita de registros ✅ implementada (OAuth fora)
 
 Escopo `write_logs` — confirmado na decisão de 2026-12-18:
 agente registra atividade/medida com escopo próprio e marcação
-de origem — e OAuth 2.1 conforme a spec MCP, mantendo token
-pessoal como opção.
+de origem. **OAuth 2.1 não entrou nesta entrega**: segue como
+evolução futura, mantendo o token pessoal como autenticação.
 
 Aceite: agente registra uma atividade e ela aparece no Histórico
-marcada como vinda dele; cliente MCP com OAuth conecta sem token
-colado à mão.
+marcada como vinda dele; medida registrada aparece em Medidas com
+o selo "via agente"; retentar com o mesmo `client_request_id` não
+duplica. Detalhes em "Status da Fase 3".
 
 ### Riscos
 
@@ -482,3 +486,66 @@ front**. Validação local: testes do diff puro e do gateway com RPC
 mockada (propose/list, REST POST/GET, escopo insuficiente); o
 aceite completo (agente real propondo, aprovação no aparelho) pede
 o ambiente publicado e um token novo com `propose`.
+
+## Status da Fase 3 (implementada)
+
+Peças entregues:
+
+- **Migration `0010_ai_write_logs.sql`**: colunas de origem em
+  `activity_logs` e `body_measurements` — `source`
+  (`manual`/`agent`, default `manual`; registros antigos são
+  manuais), `source_token_id` (FK composta com o dono, `set null`
+  ao apagar o token) e `source_token_name` (nome do agente na hora
+  do registro, para o selo continuar legível após revogação).
+  Tabela `ai_write_requests` para idempotência (sem acesso do
+  front, retenção de 90 dias com rotina semanal via pg_cron).
+- **Escopo `write_logs`**: `create_api_token` passa a aceitá-lo,
+  sempre acompanhado de `read` (registrar exige contexto), em
+  combinação livre com `propose`. **Token antigo sem o escopo não
+  ganha `write_logs`** e não há edição de escopos de token
+  existente: quem já tinha token precisa gerar um novo com
+  "Registrar atividade/medida" marcado em Ajustes → Integração
+  com IA.
+- **RPCs do gateway** (só `service_role`, mesma
+  autorização/rate limit/auditoria das fases anteriores, escopo
+  `write_logs`): `ai_log_activity` valida como o formulário do
+  front (tipos conhecidos ou "Outro" com `custom_type`, duração
+  1–86400s, distância até 1000 km, intensidade, observação até 500
+  caracteres, data não futura no timezone do perfil) e insere
+  marcada `agent`; `ai_log_measurements` valida tipos (membro
+  sempre por lado; legado sem lado é recusado com orientação),
+  faixas plausíveis e unidade espelhando o front, faz upsert por
+  (tipo, data) numa transação e devolve por item `replaced` e
+  `previous` (valor/origem substituídos) para o agente avisar o
+  usuário. `list_activities`/`list_measurements` passam a devolver
+  `source`/`source_token_name` por item. Fora de escopo continua:
+  apagar, editar histórico, registrar sessão de força, aprovar
+  proposta.
+- **Idempotência**: `client_request_id` opcional nos dois
+  registros. Repetir a chamada com o mesmo id + token devolve o
+  resultado original com `idempotent_replay: true`, sem duplicar
+  (a serialização por token do `ai_authorize` impede corrida);
+  reusar o id com payload ou ferramenta diferente é erro de
+  validação. Sem o id, cada chamada grava um registro novo.
+- **Gateway**: ferramentas MCP `log_activity` e
+  `log_measurements`; REST `POST /v1/activities` e
+  `POST /v1/measurements` (201), nos mesmos caminhos do GET de
+  leitura. Erros mapeados como nas fases anteriores e auditoria de
+  rejeição com o escopo `write_logs`.
+- **Front**: caixa "Registrar atividade/medida" habilitada na
+  criação de token; selo discreto "via agente · <nome>" no card de
+  atividade do Histórico e no item de medida em Medidas (registro
+  manual não mostra nada); origem também no backup JSON e na
+  coluna "Origem" dos CSVs de atividades/medidas. Botões de copiar
+  token/instruções ganharam feedback no próprio botão ("Token
+  copiado ✓" por ~2s, `aria-live`; falha pede cópia manual).
+- **OAuth 2.1 fora desta entrega**, como evolução futura: o token
+  pessoal continua sendo a autenticação.
+
+Ordem de publicação: **migration 0010 → deploy da Edge Function →
+front**. Validação local: testes do gateway com RPC mockada
+(log_activity/log_measurements no MCP e no REST, escopo
+insuficiente, corpo inválido), das utilidades de escopo e da
+origem no CSV; o aceite completo (agente real registrando,
+selo no aparelho, retentativa idempotente) pede o ambiente
+publicado e um token novo com `write_logs`.

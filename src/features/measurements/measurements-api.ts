@@ -21,18 +21,23 @@ function client() {
 interface MeasurementRow {
   id: string
   measurement_type: MeasurementType
+  source: 'manual' | 'agent'
+  source_token_name: string | null
   value: number | string
   unit: MeasurementUnit
   local_date: string
   notes: string | null
 }
 
-const COLUMNS = 'id, measurement_type, value, unit, local_date, notes'
+const COLUMNS =
+  'id, measurement_type, source, source_token_name, value, unit, local_date, notes'
 
 function toMeasurement(row: MeasurementRow): BodyMeasurement {
   return {
     id: row.id,
     type: row.measurement_type,
+    source: row.source ?? 'manual',
+    sourceTokenName: row.source_token_name ?? null,
     value: Number(row.value),
     unit: row.unit,
     localDate: row.local_date,
@@ -88,6 +93,11 @@ export async function saveMeasurements(
         .update({
           value: entry.value,
           unit: entry.unit,
+          // Salvar pela tela é registro manual, mesmo sobre um valor
+          // que o agente tinha lançado: a origem passa a ser manual.
+          source: 'manual',
+          source_token_id: null,
+          source_token_name: null,
           ...(entry.notes !== undefined ? { notes: entry.notes } : {}),
         })
         .eq('id', existingId)

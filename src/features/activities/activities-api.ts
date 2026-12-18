@@ -2,8 +2,9 @@ import { supabase } from '../../lib/supabase'
 import type { ActivityIntensity, ActivityLog } from './activity-utils'
 
 /**
- * Acesso a dados das atividades avulsas (`activity_logs`, migration
- * 0001 — sem migration nova). O RLS garante que só vêm linhas do dono.
+ * Acesso a dados das atividades avulsas (`activity_logs`, migrations
+ * 0001/0010). O RLS garante que só vêm linhas do dono. Registro do
+ * front nasce 'manual' (default); o do agente vem marcado 'agent'.
  */
 
 function client() {
@@ -14,6 +15,8 @@ function client() {
 interface ActivityRow {
   id: string
   activity_type: string
+  source: 'manual' | 'agent'
+  source_token_name: string | null
   local_date: string
   duration_seconds: number | null
   distance_meters: number | string | null
@@ -23,12 +26,14 @@ interface ActivityRow {
 }
 
 const COLUMNS =
-  'id, activity_type, local_date, duration_seconds, distance_meters, intensity, notes, created_at'
+  'id, activity_type, source, source_token_name, local_date, duration_seconds, distance_meters, intensity, notes, created_at'
 
 function toActivity(row: ActivityRow): ActivityLog {
   return {
     id: row.id,
     activityType: row.activity_type,
+    source: row.source ?? 'manual',
+    sourceTokenName: row.source_token_name ?? null,
     localDate: row.local_date,
     durationSeconds: row.duration_seconds,
     distanceMeters:

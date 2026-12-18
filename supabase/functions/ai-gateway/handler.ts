@@ -1,6 +1,7 @@
 /**
  * Gateway de integração com IA (Fase 1: leitura; Fase 2: propostas
- * de ficha com aprovação no app) — lógica pura.
+ * de ficha com aprovação no app; Fase 3: registro de atividade e
+ * medidas com marcação de origem) — lógica pura.
  *
  * Este módulo não conhece Deno nem rede: recebe uma requisição já
  * normalizada e um chamador de RPC injetado. O `index.ts` adapta o
@@ -59,7 +60,7 @@ interface ToolDefinition {
   description: string
   rpc: string
   /** Escopo exigido no banco e registrado na auditoria de rejeição. */
-  scope: 'read' | 'propose'
+  scope: 'read' | 'propose' | 'write_logs'
   inputSchema: Record<string, unknown>
   /** Converte argumentos validados nos parâmetros da RPC. */
   toParams: (args: Record<string, unknown>) => Record<string, unknown>
@@ -153,6 +154,79 @@ function optionalText(
     )
   }
   return value?.trim() ? value.trim() : null
+}
+
+function requiredString(
+  args: Record<string, unknown>,
+  key: string,
+  maxLength: number,
+): string {
+  const value = optionalText(args, key, maxLength)
+  if (value === null) {
+    throw new GatewayError(
+      'HET_VALIDATION',
+      `O parâmetro "${key}" é obrigatório.`,
+    )
+  }
+  return value
+}
+
+function optionalNumber(
+  args: Record<string, unknown>,
+  key: string,
+): number | null {
+  const value = args[key]
+  if (value === undefined || value === null || value === '') return null
+  const parsed =
+    typeof value === 'number'
+      ? value
+      : typeof value === 'string'
+        ? Number(value.replace(',', '.'))
+        : Number.NaN
+  if (!Number.isFinite(parsed)) {
+    throw new GatewayError(
+      'HET_VALIDATION',
+      `O parâmetro "${key}" deve ser um número.`,
+    )
+  }
+  return parsed
+}
+
+function requiredInt(args: Record<string, unknown>, key: string): number {
+  const value = optionalInt(args, key)
+  if (value === null) {
+    throw new GatewayError(
+      'HET_VALIDATION',
+      `O parâmetro "${key}" é obrigatório.`,
+    )
+  }
+  return value
+}
+
+/**
+ * Lista de medidas do log_measurements: só confere a forma (lista de
+ * objetos); tipo, faixa plausível e unidade quem valida é o banco,
+ * que conhece as regras do app.
+ */
+function requiredMeasurements(
+  args: Record<string, unknown>,
+): Record<string, unknown>[] {
+  const value = args.measurements
+  if (
+    !Array.isArray(value) ||
+    value.length < 1 ||
+    value.length > 20 ||
+    value.some(
+      (item) =>
+        typeof item !== 'object' || item === null || Array.isArray(item),
+    )
+  ) {
+    throw new GatewayError(
+      'HET_VALIDATION',
+      'O parâmetro "measurements" é obrigatório e deve ser uma lista de 1 a 20 itens {type, value, unit?, notes?}.',
+    )
+  }
+  return value as Record<string, unknown>[]
 }
 
 function requiredPlanPayload(
@@ -359,6 +433,85 @@ export const TOOLS: ToolDefinition[] = [
       p_limit: optionalInt(args, 'limit') ?? 20,
     }),
   },
+  {
+    name: 'log_activity',
+    description:
+      'Registra uma atividade avulsa (corrida, Just Dance, ciclismo...) em nome do usuário, marcada como vinda do agente. Exige escopo write_logs. type: Corrida, Caminhada, Ciclismo, Just Dance, Futebol, Natação, Dança ou "Outro" com custom_type. date opcional (YYYY-MM-DD, padrão hoje no timezone do perfil, nunca futura). duration_seconds obrigatório (1 a 86400). distance_meters e intensity (leve/moderada/forte) opcionais. Envie client_request_id (ex.: um UUID por registro) para retentar sem duplicar: repetir o mesmo id devolve o registro original. O usuário pode excluir no Histórico; você não apaga nem edita registros.',
+    rpc: 'ai_log_activity',
+    scope: 'write_logs',
+    inputSchema: objectSchema(
+      {
+        type: { type: 'string', maxLength: 60 },
+        custom_type: { type: 'string', maxLength: 60 },
+        date: dateProperty,
+        duration_seconds: { type: 'integer', minimum: 1, maximum: 86400 },
+        distance_meters: { type: 'number', exclusiveMinimum: 0 },
+        intensity: { type: 'string', enum: ['leve', 'moderada', 'forte'] },
+        notes: { type: 'string', maxLength: 500 },
+        client_request_id: { type: 'string', maxLength: 128 },
+      },
+      ['type', 'duration_seconds'],
+    ),
+    toParams: (args) => ({
+      p_type: requiredString(args, 'type', 60),
+      p_custom_type: optionalText(args, 'custom_type', 60),
+      p_local_date: optionalDate(args, 'date'),
+      p_duration_seconds: requiredInt(args, 'duration_seconds'),
+      p_distance_meters: optionalNumber(args, 'distance_meters'),
+      p_intensity: optionalString(args, 'intensity'),
+      p_notes: optionalText(args, 'notes', 500),
+      p_client_request_id: optionalText(args, 'client_request_id', 128),
+    }),
+  },
+  {
+    name: 'log_measurements',
+    description:
+      'Registra medidas corporais em nome do usuário, marcadas como vindas do agente. Exige escopo write_logs. measurements: lista de {type, value, unit?, notes?} com type em weight (kg), arm_right/arm_left, chest, waist, hip, thigh_right/thigh_left, calf_right/calf_left, neck (cm) ou body_fat (%); membro sempre por lado. date opcional (YYYY-MM-DD, padrão hoje, nunca futura). Um registro por tipo e data: registrar de novo na mesma data atualiza e a resposta traz previous (valor substituído) — avise o usuário quando replaced=true. Envie client_request_id para retentar sem duplicar.',
+    rpc: 'ai_log_measurements',
+    scope: 'write_logs',
+    inputSchema: objectSchema(
+      {
+        date: dateProperty,
+        measurements: {
+          type: 'array',
+          minItems: 1,
+          maxItems: 20,
+          items: objectSchema(
+            {
+              type: {
+                type: 'string',
+                enum: [
+                  'weight',
+                  'arm_right',
+                  'arm_left',
+                  'chest',
+                  'waist',
+                  'hip',
+                  'thigh_right',
+                  'thigh_left',
+                  'calf_right',
+                  'calf_left',
+                  'neck',
+                  'body_fat',
+                ],
+              },
+              value: { type: 'number', exclusiveMinimum: 0 },
+              unit: { type: 'string', enum: ['kg', 'cm', '%'] },
+              notes: { type: 'string', maxLength: 500 },
+            },
+            ['type', 'value'],
+          ),
+        },
+        client_request_id: { type: 'string', maxLength: 128 },
+      },
+      ['measurements'],
+    ),
+    toParams: (args) => ({
+      p_local_date: optionalDate(args, 'date'),
+      p_measurements: requiredMeasurements(args),
+      p_client_request_id: optionalText(args, 'client_request_id', 128),
+    }),
+  },
 ]
 
 const TOOL_BY_NAME = new Map(TOOLS.map((tool) => [tool.name, tool]))
@@ -447,8 +600,15 @@ function normalizePath(rawPath: string): string {
 interface RestRoute {
   tool: ToolDefinition
   args: Record<string, unknown>
-  /** POST /v1/proposals lê os argumentos do corpo JSON. */
+  /** POST (proposals/activities/measurements) lê os argumentos do corpo JSON. */
   fromBody?: boolean
+}
+
+/** Rotas com leitura (GET) e escrita do agente (POST) no mesmo caminho. */
+const READ_WRITE_ROUTES: Record<string, { get: string; post: string }> = {
+  '/v1/proposals': { get: 'list_my_proposals', post: 'propose_plan' },
+  '/v1/activities': { get: 'list_activities', post: 'log_activity' },
+  '/v1/measurements': { get: 'list_measurements', post: 'log_measurements' },
 }
 
 function matchRestRoute(
@@ -456,15 +616,16 @@ function matchRestRoute(
   pathname: string,
   searchParams: URLSearchParams,
 ): RestRoute | null {
-  if (pathname === '/v1/proposals') {
+  const readWrite = READ_WRITE_ROUTES[pathname]
+  if (readWrite) {
     if (method === 'GET') {
       const query: Record<string, unknown> = {}
       for (const [key, value] of searchParams) query[key] = value
-      return { tool: TOOL_BY_NAME.get('list_my_proposals')!, args: query }
+      return { tool: TOOL_BY_NAME.get(readWrite.get)!, args: query }
     }
     if (method === 'POST') {
       return {
-        tool: TOOL_BY_NAME.get('propose_plan')!,
+        tool: TOOL_BY_NAME.get(readWrite.post)!,
         args: {},
         fromBody: true,
       }
@@ -495,8 +656,6 @@ function matchRestRoute(
     '/v1/plans': 'list_plans',
     '/v1/sessions': 'list_sessions',
     '/v1/exercises/evolution': 'exercise_evolution',
-    '/v1/measurements': 'list_measurements',
-    '/v1/activities': 'list_activities',
     '/v1/weekly-summary': 'weekly_summary',
   }
   const toolName = routes[pathname]
@@ -533,7 +692,7 @@ export function createGatewayHandler(rpc: RpcCaller) {
   async function recordRejected(
     tokenHash: string,
     tool: string,
-    scope: 'read' | 'propose',
+    scope: 'read' | 'propose' | 'write_logs',
     error: GatewayError,
   ) {
     const status =
@@ -634,14 +793,14 @@ export function createGatewayHandler(rpc: RpcCaller) {
     const route = matchRestRoute(request.method, pathname, searchParams)
     if (!route) {
       const knownPath =
-        pathname === '/v1/proposals' ||
+        pathname in READ_WRITE_ROUTES ||
         matchRestRoute('GET', pathname, searchParams) !== null
       if (knownPath) {
         return jsonResponse(405, {
           error: {
             code: 'HET_VALIDATION',
             message:
-              pathname === '/v1/proposals'
+              pathname in READ_WRITE_ROUTES
                 ? 'Método não suportado nesta rota (use GET ou POST).'
                 : 'Método não suportado nesta rota (use GET).',
           },
@@ -661,7 +820,7 @@ export function createGatewayHandler(rpc: RpcCaller) {
       } catch {
         const error = new GatewayError(
           'HET_VALIDATION',
-          'Corpo da requisição deve ser JSON válido com payload, title, summary, rationale e target_plan_id opcional.',
+          'Corpo da requisição deve ser JSON válido com os parâmetros da ferramenta.',
         )
         await recordRejected(
           auth.tokenHash,
@@ -678,7 +837,7 @@ export function createGatewayHandler(rpc: RpcCaller) {
       ) {
         const error = new GatewayError(
           'HET_VALIDATION',
-          'Corpo da requisição deve ser um objeto JSON com payload, title, summary, rationale e target_plan_id opcional.',
+          'Corpo da requisição deve ser um objeto JSON com os parâmetros da ferramenta.',
         )
         await recordRejected(
           auth.tokenHash,
@@ -781,7 +940,7 @@ export function createGatewayHandler(rpc: RpcCaller) {
         capabilities: { tools: {} },
         serverInfo: { name: 'hoje-eu-treinei', version: '0.1.0' },
         instructions:
-          'Dados de treino do usuário no HojeEuTreinei. Leitura com escopo read; com escopo propose, propose_plan cria uma proposta de ficha para o usuário aprovar no app (nunca altera a ficha direto). Comece por get_profile_summary ou weekly_summary. Datas são locais (YYYY-MM-DD) no timezone do perfil.',
+          'Dados de treino do usuário no HojeEuTreinei. Leitura com escopo read; com escopo propose, propose_plan cria uma proposta de ficha para o usuário aprovar no app (nunca altera a ficha direto); com escopo write_logs, log_activity e log_measurements registram atividade e medidas marcados como vindos do agente (use client_request_id para retentar sem duplicar). Comece por get_profile_summary ou weekly_summary. Datas são locais (YYYY-MM-DD) no timezone do perfil.',
       })
     }
     if (method === 'ping') return jsonRpcResult(id, {})

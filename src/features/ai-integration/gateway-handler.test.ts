@@ -185,7 +185,7 @@ describe('gateway MCP', () => {
     expect(payload.result.serverInfo.name).toBe('hoje-eu-treinei')
   })
 
-  it('tools/list lista as ferramentas de leitura e proposta com schema', async () => {
+  it('tools/list lista as ferramentas de leitura, proposta e registro com schema', async () => {
     const { handle } = setup()
     const response = await handle(
       mcp({ jsonrpc: '2.0', id: 1, method: 'tools/list' }),
@@ -210,6 +210,8 @@ describe('gateway MCP', () => {
       'weekly_summary',
       'propose_plan',
       'list_my_proposals',
+      'log_activity',
+      'log_measurements',
     ])
     expect(tools[0].inputSchema).toMatchObject({ type: 'object' })
   })
@@ -451,6 +453,216 @@ describe('gateway propostas (Fase 2)', () => {
         id: 9,
         method: 'tools/call',
         params: { name: 'list_my_proposals', arguments: {} },
+      }),
+    )
+    expect(mcpResponse.status).toBe(403)
+  })
+})
+
+describe('gateway write_logs (Fase 3)', () => {
+  it('MCP log_activity chama ai_log_activity com os parâmetros', async () => {
+    const { handle, calls } = setup(() => ({ id: 'act-1', source: 'agent' }))
+    const response = await handle(
+      mcp({
+        jsonrpc: '2.0',
+        id: 10,
+        method: 'tools/call',
+        params: {
+          name: 'log_activity',
+          arguments: {
+            type: 'Just Dance',
+            date: '2026-12-18',
+            duration_seconds: 5400,
+            intensity: 'moderada',
+            client_request_id: 'req-1',
+          },
+        },
+      }),
+    )
+    expect(response.status).toBe(200)
+    expect(JSON.parse(response.body).result.isError).toBe(false)
+    expect(calls[0]).toMatchObject({
+      fn: 'ai_log_activity',
+      params: {
+        p_type: 'Just Dance',
+        p_custom_type: null,
+        p_local_date: '2026-12-18',
+        p_duration_seconds: 5400,
+        p_distance_meters: null,
+        p_intensity: 'moderada',
+        p_client_request_id: 'req-1',
+      },
+    })
+    expect(JSON.stringify(calls)).not.toContain(TOKEN)
+  })
+
+  it('MCP log_measurements chama ai_log_measurements com a lista', async () => {
+    const measurements = [
+      { type: 'weight', value: 64.5 },
+      { type: 'arm_right', value: 32 },
+      { type: 'arm_left', value: 31.5 },
+    ]
+    const { handle, calls } = setup(() => ({ date: '2026-12-18' }))
+    const response = await handle(
+      mcp({
+        jsonrpc: '2.0',
+        id: 11,
+        method: 'tools/call',
+        params: {
+          name: 'log_measurements',
+          arguments: { measurements, client_request_id: 'req-2' },
+        },
+      }),
+    )
+    expect(response.status).toBe(200)
+    expect(calls[0]).toMatchObject({
+      fn: 'ai_log_measurements',
+      params: {
+        p_local_date: null,
+        p_measurements: measurements,
+        p_client_request_id: 'req-2',
+      },
+    })
+  })
+
+  it('parâmetro obrigatório ausente é erro de ferramenta auditado com escopo write_logs', async () => {
+    const { handle, calls } = setup()
+    const response = await handle(
+      mcp({
+        jsonrpc: '2.0',
+        id: 12,
+        method: 'tools/call',
+        params: { name: 'log_activity', arguments: { type: 'Corrida' } },
+      }),
+    )
+    const result = JSON.parse(response.body).result
+    expect(result.isError).toBe(true)
+    expect(JSON.parse(result.content[0].text).error.code).toBe('HET_VALIDATION')
+    expect(calls).toHaveLength(1)
+    expect(calls[0]).toMatchObject({
+      fn: 'ai_record_rejected',
+      params: { p_tool: 'log_activity', p_scope: 'write_logs' },
+    })
+
+    const badList = await handle(
+      mcp({
+        jsonrpc: '2.0',
+        id: 13,
+        method: 'tools/call',
+        params: { name: 'log_measurements', arguments: { measurements: [] } },
+      }),
+    )
+    expect(JSON.parse(badList.body).result.isError).toBe(true)
+  })
+
+  it('REST POST /v1/activities e /v1/measurements criam com 201; GET continua listando', async () => {
+    const { handle, calls } = setup(() => ({ ok: true }))
+    const activity = await handle(
+      request({
+        method: 'POST',
+        path: '/v1/activities',
+        body: JSON.stringify({
+          type: 'Outro',
+          custom_type: 'Boxe',
+          duration_seconds: 3600,
+          distance_meters: '5200',
+        }),
+      }),
+    )
+    expect(activity.status).toBe(201)
+    expect(calls[0]).toMatchObject({
+      fn: 'ai_log_activity',
+      params: {
+        p_type: 'Outro',
+        p_custom_type: 'Boxe',
+        p_distance_meters: 5200,
+      },
+    })
+
+    const measures = await handle(
+      request({
+        method: 'POST',
+        path: '/v1/measurements',
+        body: JSON.stringify({
+          date: '2026-12-18',
+          measurements: [{ type: 'weight', value: 64.5, unit: 'kg' }],
+        }),
+      }),
+    )
+    expect(measures.status).toBe(201)
+    expect(calls[1]).toMatchObject({
+      fn: 'ai_log_measurements',
+      params: { p_local_date: '2026-12-18' },
+    })
+
+    const listed = await handle(request({ path: '/v1/activities?limit=5' }))
+    expect(listed.status).toBe(200)
+    expect(calls[2]).toMatchObject({
+      fn: 'ai_list_activities',
+      params: { p_limit: 5 },
+    })
+
+    const listedMeasures = await handle(
+      request({ path: '/v1/measurements?type=weight' }),
+    )
+    expect(listedMeasures.status).toBe(200)
+    expect(calls[3]).toMatchObject({
+      fn: 'ai_list_measurements',
+      params: { p_type: 'weight' },
+    })
+  })
+
+  it('REST POST com corpo inválido é 400 auditado; DELETE é 405', async () => {
+    const { handle, calls } = setup()
+    const response = await handle(
+      request({ method: 'POST', path: '/v1/activities', body: '{oops' }),
+    )
+    expect(response.status).toBe(400)
+    expect(calls[0]).toMatchObject({
+      fn: 'ai_record_rejected',
+      params: { p_tool: 'log_activity', p_scope: 'write_logs' },
+    })
+    expect(
+      (await handle(request({ method: 'DELETE', path: '/v1/activities' })))
+        .status,
+    ).toBe(405)
+    expect(
+      (await handle(request({ method: 'DELETE', path: '/v1/measurements' })))
+        .status,
+    ).toBe(405)
+  })
+
+  it('token sem escopo write_logs recebe 403 no REST e no MCP', async () => {
+    const behavior = (fn: string) => {
+      if (fn === 'ai_record_rejected') return true
+      throw new Error('HET_FORBIDDEN_SCOPE: sem escopo write_logs.')
+    }
+    const rest = setup(behavior)
+    const restResponse = await rest.handle(
+      request({
+        method: 'POST',
+        path: '/v1/measurements',
+        body: JSON.stringify({
+          measurements: [{ type: 'weight', value: 64.5 }],
+        }),
+      }),
+    )
+    expect(restResponse.status).toBe(403)
+    expect(rest.calls.at(-1)).toMatchObject({
+      fn: 'ai_record_rejected',
+      params: { p_scope: 'write_logs', p_status: 'denied' },
+    })
+
+    const mcpSetup = setup(behavior)
+    const mcpResponse = await mcpSetup.handle(
+      mcp({
+        jsonrpc: '2.0',
+        id: 14,
+        method: 'tools/call',
+        params: {
+          name: 'log_activity',
+          arguments: { type: 'Corrida', duration_seconds: 1800 },
+        },
       }),
     )
     expect(mcpResponse.status).toBe(403)

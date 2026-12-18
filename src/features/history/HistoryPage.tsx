@@ -20,6 +20,7 @@ import {
 import { friendlySupabaseError } from '../../lib/errors'
 import { cn } from '../../lib/utils'
 import { ActivityIcon } from '../activities/ActivityIcon'
+import { AgentSourceBadge } from '../ai-integration/AgentSourceBadge'
 import {
   formatDistance,
   groupTimelineByDate,
@@ -122,8 +123,14 @@ function ActivityCard({ activity }: { activity: ActivityLog }) {
           <div className="flex min-w-0 flex-1 flex-col gap-1.5">
             <div className="flex items-start justify-between gap-3">
               <CardTitle>{activity.activityType}</CardTitle>
-              <span className="shrink-0 rounded-full border border-amber-500/50 px-2 py-0.5 text-xs font-medium text-amber-600 dark:text-amber-400">
-                atividade
+              <span className="flex shrink-0 flex-wrap justify-end gap-1.5">
+                <AgentSourceBadge
+                  source={activity.source}
+                  sourceTokenName={activity.sourceTokenName}
+                />
+                <span className="rounded-full border border-amber-500/50 px-2 py-0.5 text-xs font-medium text-amber-600 dark:text-amber-400">
+                  atividade
+                </span>
               </span>
             </div>
             <CardDescription>

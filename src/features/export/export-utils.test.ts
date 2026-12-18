@@ -356,8 +356,23 @@ describe('CSV pt-BR', () => {
     expect(csv).toContain('Corrida;30;1800;5,2;Forte')
   })
 
+  it('CSV mostra a origem: manual ou agente que registrou', () => {
+    const withAgent = {
+      ...data,
+      measurements: data.measurements.map((m, index) =>
+        index === 0 ? { ...m, source: 'agent', source_token_name: 'Muse' } : m,
+      ),
+      activities: data.activities.map((a, index) =>
+        index === 0 ? { ...a, source: 'agent', source_token_name: null } : a,
+      ),
+    }
+    expect(buildMeasurementsCsv(withAgent)).toContain('agente (Muse)')
+    expect(buildMeasurementsCsv(withAgent)).toContain(';manual')
+    expect(buildActivitiesCsv(withAgent)).toContain(';agente')
+  })
+
   it('CSV vazio ainda tem cabeçalho', () => {
     const csv = buildMeasurementsCsv(emptyData)
-    expect(csv).toBe('\uFEFFData;Medida;Valor;Unidade;Observações\r\n')
+    expect(csv).toBe('\uFEFFData;Medida;Valor;Unidade;Observações;Origem\r\n')
   })
 })

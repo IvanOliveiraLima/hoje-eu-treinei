@@ -7,6 +7,8 @@ import {
   gatewayUrls,
   isTokenActive,
   scopeLabel,
+  selectedScopes,
+  SCOPE_OPTIONS,
 } from './ai-integration-utils'
 
 describe('gatewayUrls', () => {
@@ -60,7 +62,7 @@ describe('rótulos e datas', () => {
   it('traduz escopos e status de auditoria', () => {
     expect(scopeLabel('read')).toBe('Leitura')
     expect(scopeLabel('propose')).toBe('Propor ficha')
-    expect(scopeLabel('write_logs')).toBe('Registrar')
+    expect(scopeLabel('write_logs')).toBe('Registrar atividade/medida')
     expect(scopeLabel('outro')).toBe('outro')
     expect(auditStatusLabel('ok')).toBe('ok')
     expect(auditStatusLabel('denied')).toBe('negado')
@@ -102,5 +104,30 @@ describe('isTokenActive', () => {
         now,
       ),
     ).toBe(true)
+  })
+})
+
+describe('selectedScopes', () => {
+  it('leitura sempre entra, na ordem canônica', () => {
+    expect(selectedScopes({ propose: false, writeLogs: false })).toEqual([
+      'read',
+    ])
+    expect(selectedScopes({ propose: true, writeLogs: false })).toEqual([
+      'read',
+      'propose',
+    ])
+    expect(selectedScopes({ propose: false, writeLogs: true })).toEqual([
+      'read',
+      'write_logs',
+    ])
+    expect(selectedScopes({ propose: true, writeLogs: true })).toEqual([
+      'read',
+      'propose',
+      'write_logs',
+    ])
+  })
+
+  it('todos os escopos estão disponíveis na Fase 3', () => {
+    expect(SCOPE_OPTIONS.every((option) => option.available)).toBe(true)
   })
 })

@@ -183,7 +183,14 @@ implementada**: migration 0009, escopo `propose` sempre junto de
 `POST`/`GET /v1/proposals` no REST, card de proposta pendente na
 Home e em Fichas, tela de revisão com diff em `/propostas/:id`;
 token antigo só de leitura não propõe — é preciso gerar um novo com
-"Propor ficha"), escrita de registros + OAuth.
+"Propor ficha") e escrita de registros (**Fase 3 implementada**:
+migration 0010, escopo `write_logs` sempre junto de `read`,
+`log_activity`/`log_measurements` no MCP e
+`POST /v1/activities`/`POST /v1/measurements` no REST, origem
+marcada com selo "via agente" no Histórico e em Medidas,
+idempotência por `client_request_id`; token antigo sem o escopo não
+registra — é preciso gerar um novo com "Registrar
+atividade/medida"). OAuth 2.1 segue como evolução futura.
 
 **Critério de pronto do MVP:** registrar 2 semanas de treinos reais pelo
 celular na academia e ver histórico e evolução de carga sem precisar de

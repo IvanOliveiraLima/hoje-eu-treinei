@@ -22,6 +22,8 @@ function measurement(
   return {
     id: `${partial.type ?? 'weight'}-${partial.localDate}`,
     type: 'weight',
+    source: 'manual',
+    sourceTokenName: null,
     value: 64,
     unit: 'kg',
     notes: null,

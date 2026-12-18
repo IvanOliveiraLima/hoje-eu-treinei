@@ -154,6 +154,9 @@ export interface SessionSetRow {
 export interface ActivityRow {
   id: string
   activity_type: string
+  /** Origem (migration 0010): manual ou agent. */
+  source?: string
+  source_token_name?: string | null
   local_date: string
   started_at: string | null
   duration_seconds: number | null
@@ -167,6 +170,9 @@ export interface ActivityRow {
 export interface MeasurementRow {
   id: string
   measurement_type: string
+  /** Origem (migration 0010): manual ou agent. */
+  source?: string
+  source_token_name?: string | null
   value: number
   unit: string
   local_date: string
@@ -634,8 +640,21 @@ export function buildMeasurementsCsv(data: ExportData): string {
       m.value,
       m.unit,
       m.notes ?? '',
+      originLabel(m.source, m.source_token_name),
     ])
-  return buildCsv(['Data', 'Medida', 'Valor', 'Unidade', 'Observações'], rows)
+  return buildCsv(
+    ['Data', 'Medida', 'Valor', 'Unidade', 'Observações', 'Origem'],
+    rows,
+  )
+}
+
+/** Origem legível no CSV: manual ou o agente que registrou. */
+function originLabel(
+  source: string | undefined,
+  sourceTokenName: string | null | undefined,
+): string {
+  if (source !== 'agent') return 'manual'
+  return sourceTokenName ? `agente (${sourceTokenName})` : 'agente'
 }
 
 function measurementLabel(type: string): string {
@@ -657,6 +676,7 @@ export function buildActivitiesCsv(data: ExportData): string {
       a.distance_meters === null ? null : a.distance_meters / 1000,
       a.intensity ? intensityLabel(a.intensity as ActivityIntensity) : '',
       a.notes ?? '',
+      originLabel(a.source, a.source_token_name),
     ])
   return buildCsv(
     [
@@ -667,6 +687,7 @@ export function buildActivitiesCsv(data: ExportData): string {
       'Distância (km)',
       'Intensidade',
       'Observações',
+      'Origem',
     ],
     rows,
   )

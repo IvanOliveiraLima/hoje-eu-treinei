@@ -39,6 +39,10 @@ export const ACTIVITY_INTENSITIES: {
 export interface ActivityLog {
   id: string
   activityType: string
+  /** Origem do registro: manual (app) ou agent (IA, write_logs). */
+  source: 'manual' | 'agent'
+  /** Nome do agente que registrou, quando source é 'agent'. */
+  sourceTokenName: string | null
   localDate: string
   durationSeconds: number | null
   distanceMeters: number | null

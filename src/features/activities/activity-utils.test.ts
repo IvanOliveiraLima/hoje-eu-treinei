@@ -14,6 +14,8 @@ function activity(partial: Partial<ActivityLog>): ActivityLog {
   return {
     id: 'a1',
     activityType: 'Corrida',
+    source: 'manual',
+    sourceTokenName: null,
     localDate: '2026-12-17',
     durationSeconds: 1800,
     distanceMeters: null,
