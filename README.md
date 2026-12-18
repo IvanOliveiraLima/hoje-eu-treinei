@@ -125,10 +125,18 @@ supabase db push        # aplica as migrations
       Dance, futebol, natação, dança ou outro em texto livre), data,
       duração ("45" ou "1h30"), distância opcional em km, intensidade
       opcional e observações; entram na linha do tempo do Histórico
-      misturadas às sessões de musculação por data, com editar/excluir,
-      sem interferir na rotação A/B/C/D (tabela `activity_logs`, sem
-      migration nova)
-- [ ] Exportação dos dados em JSON/CSV
+      misturadas às sessões de musculação por data, sem edição (errou,
+      exclui e registra de novo) e com excluir, sem interferir na
+      rotação A/B/C/D (tabela `activity_logs`, sem migration nova);
+      sessões canceladas ficam no banco, mas fora do Histórico
+- [x] Exportação dos dados em JSON/CSV (Ajustes → Exportar dados):
+      backup completo em JSON estruturado e restaurável no futuro
+      (fichas com versões, sessões inclusive canceladas, medidas,
+      atividades, catálogo e perfil; formato em `docs/EXPORT.md`) e
+      CSVs de treinos/medidas/atividades para Excel pt-BR (`;`, BOM
+      UTF-8, decimal com vírgula), compartilhados via Web Share API
+      no celular com fallback para download. Restauração do backup
+      ainda não existe
 - [x] PWA instalável com offline mínimo da sessão: reabrir a sessão ativa
       sem internet, editar local e sincronizar depois (iniciar sessão ainda
       exige internet). O preenchido no aparelho nunca é apagado por
@@ -158,7 +166,8 @@ src/
   app/          App, rotas e providers (QueryClient, Router)
   components/   Componentes de UI reutilizáveis (estilo shadcn/ui)
   domain/       Tipos do domínio e schema de importação de ficha
-  features/     auth, plans, sessions, history, measurements, evolution
+  features/     auth, plans, sessions, history, measurements, evolution,
+                activities, export, settings
   hooks/        Hooks compartilhados (ex.: useOnlineStatus)
   lib/          Cliente Supabase, banco local (Dexie) e utilidades
 supabase/
