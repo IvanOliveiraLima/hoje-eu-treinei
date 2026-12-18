@@ -978,7 +978,7 @@ function SessionEditor({
 
   async function onCancel() {
     const confirmed = window.confirm(
-      'Cancelar este treino? Ele fica no histórico como cancelado.',
+      'Cancelar este treino? Ele não entra no histórico e é apagado depois de 7 dias.',
     )
     if (!confirmed) return
     await persistMutation({

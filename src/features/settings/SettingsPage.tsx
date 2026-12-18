@@ -11,6 +11,7 @@ import {
 } from '../../components/ui/card'
 import { useAuth } from '../auth/auth-context'
 import { ExportSettings } from '../export/ExportSettings'
+import { CleanupSettings } from './CleanupSettings'
 import { RestAlertSettings } from '../sessions/RestAlertSettings'
 
 /**
@@ -65,6 +66,8 @@ export function SettingsPage() {
       </section>
 
       <ExportSettings />
+
+      <CleanupSettings />
 
       <section aria-label="Conta">
         <Card>

@@ -1,15 +1,20 @@
 # Exportação e backup
 
-A exportação fica em **Ajustes → Exportar dados**. Ela existe porque o
+A exportação completa fica em **Ajustes → Exportar dados**; uma ficha
+específica pode ser exportada sozinha pelo botão **"Exportar ficha"**
+no detalhe dela (ver seção própria abaixo). Ela existe porque o
 plano gratuito do Supabase não tem backup automático: o arquivo
 exportado é a cópia dos dados do usuário para guardar onde quiser
 (Drive, arquivos do celular, computador). No celular, o app usa a
 Web Share API para compartilhar o arquivo quando o navegador permite
 e cai para download quando não permite.
 
-> **Restauração ainda não existe.** Hoje a exportação é backup e
-> planilha; importar um backup de volta é trabalho futuro. O formato
-> abaixo foi desenhado para essa restauração ser possível sem perda.
+> **Restauração do backup ainda não existe.** Hoje a exportação
+> completa é backup e planilha; importar um backup de volta é
+> trabalho futuro. O formato abaixo foi desenhado para essa
+> restauração ser possível sem perda. (A ficha individual exportada
+> é exceção: ela já nasce no formato de importação e pode ser
+> reimportada hoje.)
 
 ## Backup completo (JSON)
 
@@ -117,3 +122,26 @@ de linha).
 "Exportar tudo (CSV)" gera os três de uma vez (compartilhados juntos
 quando possível; no download, um a um). Não há zip de propósito:
 nenhuma biblioteca nova só para empacotar três arquivos pequenos.
+
+## Ficha individual (JSON reimportável)
+
+No detalhe de uma ficha, o botão **"Exportar ficha"** gera
+`hoje-eu-treinei-ficha-<slug-do-nome>-AAAA-MM-DD.json` com a **versão
+atual** da ficha no formato de importação existente (`formatVersion:
+1`, o mesmo schema validado na tela de importar): nome, objetivo,
+notas da versão, divisões na ordem, prescrições (séries, reps ou
+tempo, descanso, RIR, notas), alternativas e superséries
+(`groupKey`). Sem ids e sem histórico — é só a prescrição, pronta
+para reimportar no próprio app (Fichas → Importar) ou compartilhar
+com outra pessoa. Funciona também com a ficha arquivada, pois é só
+leitura. A entrega é a mesma da exportação completa: Web Share API
+com arquivo no celular, download como fallback.
+
+Diferença para o backup: o backup guarda tudo (todas as versões,
+sessões, medidas) para restauração futura; a ficha individual guarda
+uma prescrição para uso imediato.
+
+Nota sobre sessões canceladas: elas entram no backup/CSV enquanto
+existem, mas têm retenção de 7 dias — depois disso são apagadas pela
+rotina semanal (ou pelo botão em Ajustes) e deixam de aparecer nas
+exportações seguintes.

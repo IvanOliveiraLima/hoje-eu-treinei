@@ -128,7 +128,9 @@ supabase db push        # aplica as migrations
       misturadas às sessões de musculação por data, sem edição (errou,
       exclui e registra de novo) e com excluir, sem interferir na
       rotação A/B/C/D (tabela `activity_logs`, sem migration nova);
-      sessões canceladas ficam no banco, mas fora do Histórico
+      sessões canceladas ficam fora do Histórico e são apagadas do
+      banco depois de 7 dias (rotina semanal via pg_cron + botão
+      "Limpar canceladas agora" em Ajustes; migration `0006`)
 - [x] Exportação dos dados em JSON/CSV (Ajustes → Exportar dados):
       backup completo em JSON estruturado e restaurável no futuro
       (fichas com versões, sessões inclusive canceladas, medidas,
@@ -136,7 +138,10 @@ supabase db push        # aplica as migrations
       CSVs de treinos/medidas/atividades para Excel pt-BR (`;`, BOM
       UTF-8, decimal com vírgula), compartilhados via Web Share API
       no celular com fallback para download. Restauração do backup
-      ainda não existe
+      ainda não existe. Uma ficha específica também pode ser
+      exportada sozinha ("Exportar ficha" no detalhe dela, inclusive
+      arquivada): JSON da versão atual no formato de importação,
+      reimportável e compartilhável
 - [x] PWA instalável com offline mínimo da sessão: reabrir a sessão ativa
       sem internet, editar local e sincronizar depois (iniciar sessão ainda
       exige internet). O preenchido no aparelho nunca é apagado por

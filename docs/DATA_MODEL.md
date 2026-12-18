@@ -71,8 +71,13 @@ A sessão do dia: origem na ficha (versão/treino, anulável), snapshots de
 código/nome do treino, `local_date` (data no fuso do usuário, para o
 histórico por dia), início/fim, status
 (`in_progress`/`completed`/`cancelled`), percepção de esforço e
-observações. Sessão cancelada fica marcada no banco, não some —
-mas não aparece no Histórico, que mostra só as concluídas.
+observações. Sessão cancelada não aparece no Histórico, que mostra
+só as concluídas, e tem retenção curta: canceladas há mais de 7 dias
+(corte por `updated_at`, que carimba o cancelamento) são apagadas
+pela rotina semanal `cleanup_cancelled_sessions` (pg_cron, domingo
+04:00 UTC) ou na hora pelo botão em Ajustes
+(`cleanup_my_cancelled_sessions`, só as do próprio usuário) —
+migration `0006`. Exercícios e séries da sessão caem por cascade.
 
 `session_exercises`: exercício na sessão com snapshot de nome e da
 prescrição, status (`pending`/`done`/`skipped`/`substituted`) — trocar

@@ -193,7 +193,7 @@ export async function fetchActiveSession(): Promise<SessionSummary | null> {
 }
 
 export async function fetchHistory(): Promise<SessionSummary[]> {
-  // Só concluídas: sessão cancelada continua no banco (não some),
+  // Só concluídas: sessão cancelada é ruído (apagada após 7 dias),
   // mas é ruído de engano/teste e não aparece no Histórico.
   return fetchSessionSummaries(['completed'], 50)
 }

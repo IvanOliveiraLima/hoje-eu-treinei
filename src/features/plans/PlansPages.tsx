@@ -22,6 +22,7 @@ import {
 } from '../../components/ui/card'
 import { FieldError, Textarea } from '../../components/ui/input'
 import { friendlySupabaseError } from '../../lib/errors'
+import { ExportPlanButton } from '../export/ExportPlanButton'
 import { StartWorkoutButton } from '../sessions/StartWorkoutButton'
 import { cn } from '../../lib/utils'
 import { examplePlan } from './example-plan'
@@ -294,24 +295,28 @@ export function PlanDetailPage() {
           {plan.versionNotes && (
             <p className="text-sm text-muted-foreground">{plan.versionNotes}</p>
           )}
-          {plan.status === 'active' && (
-            <div className="flex flex-wrap gap-2">
-              <Link
-                to={`/fichas/${plan.id}/editar`}
-                className={buttonVariants()}
-              >
-                <Pencil />
-                Editar ficha
-              </Link>
-              <Link
-                to={`/treino-anterior?planId=${plan.id}`}
-                className={buttonVariants({ variant: 'outline' })}
-              >
-                <CalendarClock />
-                Registrar treino anterior
-              </Link>
-            </div>
-          )}
+          <div className="flex flex-wrap items-start gap-2">
+            {plan.status === 'active' && (
+              <>
+                <Link
+                  to={`/fichas/${plan.id}/editar`}
+                  className={buttonVariants()}
+                >
+                  <Pencil />
+                  Editar ficha
+                </Link>
+                <Link
+                  to={`/treino-anterior?planId=${plan.id}`}
+                  className={buttonVariants({ variant: 'outline' })}
+                >
+                  <CalendarClock />
+                  Registrar treino anterior
+                </Link>
+              </>
+            )}
+            {/* Exportar é só leitura: funciona também arquivada. */}
+            <ExportPlanButton plan={plan} />
+          </div>
 
           {plan.workouts.map((workout) => {
             const groupCounts = new Map<string, number>()

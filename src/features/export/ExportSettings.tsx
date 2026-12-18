@@ -12,6 +12,12 @@ import { friendlySupabaseError } from '../../lib/errors'
 import { localDateInTimezone } from '../sessions/session-utils'
 import { fetchExportData } from './export-api'
 import {
+  CSV_TYPE,
+  deliverFiles,
+  JSON_TYPE,
+  type ExportFile,
+} from './export-delivery'
+import {
   buildActivitiesCsv,
   buildBackup,
   buildMeasurementsCsv,
@@ -30,15 +36,6 @@ import {
  */
 
 type ExportAction = ExportKind | 'all-csv'
-
-interface ExportFile {
-  name: string
-  content: string
-  type: string
-}
-
-const JSON_TYPE = 'application/json'
-const CSV_TYPE = 'text/csv;charset=utf-8'
 
 function buildFiles(
   action: ExportAction,
@@ -74,53 +71,6 @@ function buildFiles(
     default:
       return [csv(action)]
   }
-}
-
-function downloadFile(file: ExportFile) {
-  const blob = new Blob([file.content], { type: file.type })
-  const url = URL.createObjectURL(blob)
-  const link = document.createElement('a')
-  link.href = url
-  link.download = file.name
-  document.body.appendChild(link)
-  link.click()
-  link.remove()
-  window.setTimeout(() => URL.revokeObjectURL(url), 10_000)
-}
-
-type DeliverResult = 'shared' | 'downloaded' | 'cancelled'
-
-/**
- * Compartilha via Web Share API quando dá (guardar no Drive é o uso
- * real no celular); qualquer recusa que não seja o usuário cancelando
- * cai para download. Vários arquivos de uma vez só no compartilhamento
- * — no download vão um a um, com respiro entre eles.
- */
-async function deliverFiles(files: ExportFile[]): Promise<DeliverResult> {
-  const shareFiles = files.map(
-    (file) => new File([file.content], file.name, { type: file.type }),
-  )
-  if (
-    typeof navigator.canShare === 'function' &&
-    navigator.canShare({ files: shareFiles })
-  ) {
-    try {
-      await navigator.share({ files: shareFiles, title: 'HojeEuTreinei' })
-      return 'shared'
-    } catch (error) {
-      if (error instanceof DOMException && error.name === 'AbortError') {
-        return 'cancelled'
-      }
-      // Sem gesto válido/permissão: baixa em vez de travar.
-    }
-  }
-  for (const [index, file] of files.entries()) {
-    if (index > 0) {
-      await new Promise((resolve) => window.setTimeout(resolve, 350))
-    }
-    downloadFile(file)
-  }
-  return 'downloaded'
 }
 
 export function ExportSettings() {
@@ -180,7 +130,8 @@ export function ExportSettings() {
             <CardDescription>
               Seu backup: baixe ou compartilhe todos os seus dados para guardar
               onde quiser (Drive, arquivos). O JSON é o backup completo; os CSVs
-              abrem em planilha.
+              abrem em planilha. Para exportar uma ficha só, use "Exportar
+              ficha" no detalhe dela — o arquivo pode ser importado de volta.
             </CardDescription>
           </div>
         </CardHeader>
