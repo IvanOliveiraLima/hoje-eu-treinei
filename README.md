@@ -172,7 +172,9 @@ relatórios. O desenho da integração — agente externo (MCP/REST) com
 token pessoal por escopos, leitura livre e proposta de ficha aprovada
 pelo usuário no app, sem IA embutida — está em
 [`docs/AI_INTEGRATION.md`](docs/AI_INTEGRATION.md), em fases:
-tokens + leitura, propostas com aprovação, escrita de registros +
+tokens + leitura (**Fase 1 implementada**: migration 0008, Edge
+Function `ai-gateway` com MCP/REST de leitura e seção em Ajustes →
+Integração com IA), propostas com aprovação, escrita de registros +
 OAuth.
 
 **Critério de pronto do MVP:** registrar 2 semanas de treinos reais pelo
@@ -187,11 +189,12 @@ src/
   components/   Componentes de UI reutilizáveis (estilo shadcn/ui)
   domain/       Tipos do domínio e schema de importação de ficha
   features/     auth, plans, sessions, history, measurements, evolution,
-                activities, export, settings
+                activities, export, ai-integration, settings
   hooks/        Hooks compartilhados (ex.: useOnlineStatus)
   lib/          Cliente Supabase, banco local (Dexie) e utilidades
 supabase/
   migrations/   Schema versionado do Postgres
+  functions/    Edge Functions (ai-gateway: MCP/REST de leitura p/ IA)
   seed.sql      Exercícios genéricos do sistema
 docs/           Arquitetura e modelo de dados
 ```

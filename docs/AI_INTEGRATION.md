@@ -1,6 +1,8 @@
 # Integração com IA — desenho
 
-Documento de desenho (pós-MVP, ainda não implementado). Prioridade
+Documento de desenho (pós-MVP). **Fase 1 implementada** (tokens +
+leitura via MCP/REST — ver "Status da Fase 1" no fim); fases 2 e 3
+seguem como desenho. Prioridade
 definida com o Ivan: integração com IA primeiro, depois melhorias
 visuais e relatórios. A ponte manual de hoje — exportar JSON/CSV
 ([`EXPORT.md`](EXPORT.md)) e importar ficha em Markdown/JSON
@@ -300,11 +302,13 @@ Nova seção na tela de Ajustes:
 
 ## Fases de implementação
 
-### Fase 1 — Tokens + leitura (REST e MCP)
+### Fase 1 — Tokens + leitura (REST e MCP) ✅ implementada
 
-Migration das três tabelas (audit já nasce), RPCs de leitura com
-validação de token/escopo, Edge Function com `/mcp` e `/v1`,
-seção em Ajustes para criar/listar/revogar token.
+Migration `0008_ai_tokens_read.sql` (`api_tokens` + `api_audit_log`
+— `plan_proposals` nasce na fase 2), RPCs de leitura com validação
+de token/escopo, Edge Function `ai-gateway` com `/mcp` e `/v1`,
+seção em Ajustes para criar/listar/revogar token e ver as últimas
+chamadas. Detalhes e endpoints reais em "Status da Fase 1" abaixo.
 
 Aceite: criar token só `read` no app, conectar um cliente MCP com
 o header, `weekly_summary` e `list_sessions` respondendo com os
@@ -351,3 +355,63 @@ colado à mão.
   justifica proposta com aprovação em vez de escrita direta.
 - **Payload de proposta grande/errado**: validação pelo schema
   existente antes de gravar e limite de tamanho no gateway.
+
+## Status da Fase 1 (implementada)
+
+Peças entregues:
+
+- **Migration `0008_ai_tokens_read.sql`**: `api_tokens` (hash
+  SHA-256 único, prefixo visível, escopos com check, sem expiração
+  por padrão) e `api_audit_log` (sem payload, retenção de 90 dias
+  com rotina semanal via pg_cron). Gestão pelo front só via RPCs
+  `create_api_token` / `list_api_tokens` / `revoke_api_token` /
+  `list_my_api_audit_log` — o front nunca lê `token_hash` (sem
+  grant nessa coluna). Na Fase 1, `create_api_token` só concede o
+  escopo `read`; `propose`/`write_logs` são recusados até as
+  fases 2/3. Token: `het_` + 32 bytes de `gen_random_bytes` em
+  base64url, mostrado uma única vez.
+- **RPCs de leitura `ai_*`** (`security definer`, `search_path`
+  vazio, execute só para `service_role`): recebem o **hash** do
+  token, validam estado + escopo `read`, forçam o `user_id` do
+  token, aplicam rate limit de 60/min e 1000/dia por token
+  (contado no audit log, com advisory lock por token), atualizam
+  `last_used_at` e auditam. Erros com prefixo estável
+  (`HET_UNAUTHORIZED`, `HET_FORBIDDEN_SCOPE`, `HET_RATE_LIMITED`,
+  `HET_NOT_FOUND`, `HET_VALIDATION`). Como a exceção desfaz a
+  transação, o gateway registra a rejeição numa chamada separada
+  (`ai_record_rejected`, best-effort, com teto de linhas rejeitadas
+  por minuto).
+- **Edge Function `ai-gateway`** (`supabase/functions/ai-gateway/`,
+  `verify_jwt = false`): MCP Streamable HTTP stateless em `/mcp`
+  (respostas JSON, sem stream SSE; `initialize`, `ping`,
+  `tools/list`, `tools/call`) e REST equivalente em `/v1`. O token
+  vira SHA-256 no gateway e nunca é logado; sem CORS permissivo;
+  corpo limitado a 64 KiB; freio em memória para falhas de
+  autenticação repetidas. Como deployar e testar:
+  `supabase/functions/ai-gateway/README.md`.
+- **Ajustes → Integração com IA**: criar token (nome; `read`
+  marcado, `propose`/`write_logs` desabilitados "em breve"), token
+  mostrado uma vez com copiar + instruções de conexão copiáveis,
+  lista de tokens com revogação e últimas chamadas do audit log.
+
+Endpoints reais (base:
+`https://<projeto>.supabase.co/functions/v1/ai-gateway`, header
+`Authorization: Bearer het_...` em tudo, exceto `/health`, que não devolve dado nenhum):
+
+| Ferramenta MCP        | REST                          | Parâmetros                                       |
+| --------------------- | ----------------------------- | ------------------------------------------------ |
+| `get_profile_summary` | `GET /v1/profile-summary`     | —                                                |
+| `list_plans`          | `GET /v1/plans`               | `status` (`active`/`archived`)                   |
+| `get_plan`            | `GET /v1/plans/:id`           | `plan_id`                                        |
+| `list_sessions`       | `GET /v1/sessions`            | `from`, `to`, `status`, `limit`, `offset`        |
+| `get_session`         | `GET /v1/sessions/:id`        | `session_id`                                     |
+| `exercise_evolution`  | `GET /v1/exercises/evolution` | `exercise` (ou `name`) ou `exercise_id`, `limit` |
+| `list_measurements`   | `GET /v1/measurements`        | `type`, `from`, `to`, `limit`, `offset`          |
+| `list_activities`     | `GET /v1/activities`          | `from`, `to`, `limit`, `offset`                  |
+| `weekly_summary`      | `GET /v1/weekly-summary`      | `week_start` (opcional)                          |
+
+Ordem de publicação: **migration 0008 → deploy da Edge Function →
+front**. Validação local: testes unitários do roteamento MCP/REST
+com RPC mockada e das utilidades da tela; o aceite completo
+(conectar cliente MCP real, isolamento entre dois usuários) pede o
+ambiente publicado.

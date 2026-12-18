@@ -10,6 +10,7 @@ import {
   CardTitle,
 } from '../../components/ui/card'
 import { useAuth } from '../auth/auth-context'
+import { AiIntegrationSettings } from '../ai-integration/AiIntegrationSettings'
 import { ExportSettings } from '../export/ExportSettings'
 import { CleanupSettings } from './CleanupSettings'
 import { RestAlertSettings } from '../sessions/RestAlertSettings'
@@ -66,6 +67,8 @@ export function SettingsPage() {
       </section>
 
       <ExportSettings />
+
+      <AiIntegrationSettings />
 
       <CleanupSettings />
 

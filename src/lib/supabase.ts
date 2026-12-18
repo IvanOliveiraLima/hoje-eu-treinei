@@ -15,3 +15,6 @@ export const supabase: SupabaseClient | null =
   url && anonKey ? createClient(url, anonKey) : null
 
 export const isSupabaseConfigured = supabase !== null
+
+/** URL pública do projeto (para montar URLs de Edge Functions). */
+export const supabaseUrl: string | null = url ?? null

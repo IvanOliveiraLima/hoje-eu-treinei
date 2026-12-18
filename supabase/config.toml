@@ -25,3 +25,9 @@ enable_signup = true
 enable_signup = true
 double_confirm_changes = true
 enable_confirmations = false
+
+# Gateway de integração com IA: o agente autentica com token pessoal
+# (het_...), não com JWT do Supabase Auth — a validação é própria,
+# nas RPCs ai_* (migration 0008). Ver docs/AI_INTEGRATION.md.
+[functions.ai-gateway]
+verify_jwt = false
