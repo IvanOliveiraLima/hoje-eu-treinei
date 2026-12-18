@@ -165,6 +165,16 @@ Fora do MVP: dieta/alimentação, IA dentro do app, importação por
 PDF/foto, relatórios avançados, social, área de personal/aluno e
 pagamentos.
 
+## Pós-MVP
+
+Prioridades definidas: integração com IA, melhorias visuais e
+relatórios. O desenho da integração — agente externo (MCP/REST) com
+token pessoal por escopos, leitura livre e proposta de ficha aprovada
+pelo usuário no app, sem IA embutida — está em
+[`docs/AI_INTEGRATION.md`](docs/AI_INTEGRATION.md), em fases:
+tokens + leitura, propostas com aprovação, escrita de registros +
+OAuth.
+
 **Critério de pronto do MVP:** registrar 2 semanas de treinos reais pelo
 celular na academia e ver histórico e evolução de carga sem precisar de
 planilha paralela.

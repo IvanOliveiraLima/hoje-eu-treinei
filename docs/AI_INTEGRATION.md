@@ -1,0 +1,347 @@
+# Integração com IA — desenho
+
+Documento de desenho (pós-MVP, ainda não implementado). Prioridade
+definida com o Ivan: integração com IA primeiro, depois melhorias
+visuais e relatórios. A ponte manual de hoje — exportar JSON/CSV
+([`EXPORT.md`](EXPORT.md)) e importar ficha em Markdown/JSON
+([`IMPORT.md`](IMPORT.md)) — continua existindo; a integração é o
+agente acessar direto, com permissão do usuário, sem copiar e colar
+arquivo.
+
+Decisões já tomadas:
+
+- **Token pessoal com escopos, revogável**, gerado pelo usuário em
+  Ajustes.
+- **API fina + servidor MCP por cima**, mesma lógica nos dois.
+- **O agente não altera a ficha direto.** Ele cria uma _proposta_
+  (rascunho) e o usuário aprova ou recusa no app. Leitura é livre
+  com o token; escrita em ficha passa pelo ok do usuário.
+
+## Objetivos e não-objetivos
+
+Objetivos:
+
+- Um agente externo (o do Ivan ou o de outro usuário) ler fichas,
+  sessões, evolução, medidas e atividades para acompanhar o treino:
+  check-in semanal com dados reais, sugestão de progressão de carga,
+  análise de consistência.
+- O agente propor uma ficha nova ou uma nova versão de uma ficha
+  existente, com justificativa, para aprovação no app.
+- Funcionar com qualquer cliente MCP/REST que aceite header de
+  autenticação — sem amarrar o app a um fornecedor de IA.
+
+Não-objetivos:
+
+- **IA dentro do app**: sem chat embutido, sem chamada a modelo a
+  partir do front, sem chave de API de IA no projeto. O agente é
+  externo e traz o próprio modelo.
+- O agente apagar dados, alterar histórico ou aprovar a própria
+  proposta (ver escopos).
+- Substituir exportação/importação manual: elas seguem como backup
+  e ponte universal.
+
+## Arquitetura
+
+```text
+Agente de IA (MCP ou REST)
+  │  Authorization: Bearer het_...   (token pessoal do usuário)
+  ▼
+Supabase Edge Function "ai-gateway" (Deno, verify_jwt = false)
+  ├─ POST /mcp        MCP remoto (Streamable HTTP, endpoint único)
+  └─ /v1/...          REST simples, mesmos handlers
+  │  valida token + escopo, chama RPC com service_role
+  ▼
+Postgres
+  ├─ RPCs security definer: validam token/escopo, forçam user_id
+  ├─ api_tokens / plan_proposals / api_audit_log (novas)
+  └─ tabelas atuais (RLS continua valendo para o front)
+```
+
+- **Gateway único**: uma Edge Function serve MCP e REST chamando os
+  mesmos handlers internos. MCP é o caminho principal (é o padrão
+  que agentes falam); REST é o fallback simples e depurável.
+- **`verify_jwt = false` com autenticação própria**: o agente não
+  tem sessão do Supabase Auth; ele apresenta o token pessoal. A
+  função valida o token antes de qualquer coisa e rejeita o resto.
+- **Lógica de dados em RPCs Postgres `security definer`** que
+  recebem o token (ou seu hash), validam existência, revogação,
+  expiração e escopo, derivam o `user_id` do token e filtram tudo
+  por ele. **Nunca confiar em `user_id` vindo do corpo da
+  requisição** — ele nem faz parte do contrato.
+- **`service_role` só dentro da função/RPC**, nunca exposta ao
+  agente, ao front ou ao repositório (regra que já vale hoje, ver
+  [`ARCHITECTURE.md`](ARCHITECTURE.md)). O front continua falando
+  direto com o Supabase via anon key + JWT + RLS, sem mudança.
+- Respostas **compactas e paginadas**, pensadas para contexto de
+  LLM: resumo antes de detalhe, limite padrão baixo (ex.: 20 itens)
+  com cursor/`offset`, campos enxutos (sem ids internos quando um
+  nome resolve).
+
+### Alternativa considerada: Cloudflare Worker
+
+O front já vive na Cloudflare Pages, então um Worker seria natural.
+Prós: cold start menor, deploy junto do front, bom para MCP remoto.
+Contras: novo segredo para gerenciar (a `service_role` ou uma
+credencial de banco fora do Supabase), mais um deploy para operar e
+a lógica de validação longe dos dados. **Edge Function primeiro**:
+fica perto do banco, usa os segredos que o Supabase já injeta e não
+cria superfície nova de operação. Se cold start ou limite do plano
+free apertarem, migrar o gateway para Worker é trocar a casca — os
+handlers e as RPCs não mudam.
+
+### Autenticação: token pessoal agora, OAuth depois
+
+A especificação do MCP prevê OAuth 2.1 para servidores remotos. Na
+v1, **token pessoal estático** via `Authorization: Bearer het_...`:
+clientes MCP aceitam headers customizados na configuração do
+servidor, e o usuário cola o token uma vez. Limite assumido: quem
+tem o token age com os escopos dele até revogar — por isso escopo
+mínimo por padrão, expiração opcional e revogação imediata (ver
+Segurança). **OAuth 2.1 entra como evolução (fase 3)**, quando
+houver usuários além do Ivan ou clientes que não aceitem header
+customizado.
+
+## Modelo de dados novo
+
+Três tabelas, todas com `user_id` e RLS "só o dono" para o front
+(o usuário gerencia os próprios tokens e propostas pela tela de
+Ajustes). O agente nunca acessa as tabelas direto: só via gateway.
+
+### `api_tokens`
+
+| Campo          | Descrição                                                 |
+| -------------- | --------------------------------------------------------- |
+| `id`           | UUID                                                      |
+| `user_id`      | Dono do token                                             |
+| `name`         | Rótulo do usuário (ex.: "Muse", "agente do notebook")     |
+| `token_hash`   | SHA-256 do token — **o token em claro nunca é gravado**   |
+| `prefix`       | Prefixo visível para identificar (ex.: `het_a1b2…`)       |
+| `scopes`       | `text[]` — subconjunto de `read`, `propose`, `write_logs` |
+| `created_at`   | Criação                                                   |
+| `last_used_at` | Último uso (atualizado pelo gateway)                      |
+| `expires_at`   | Opcional; nulo = sem validade                             |
+| `revoked_at`   | Revogação; preenchido = token morto, sem apagar a linha   |
+
+RLS: o dono lista/cria/revoga os próprios, mas `token_hash` nunca
+sai do banco para o front (select sem essa coluna, via view ou
+colunas explícitas na query). O token em claro é mostrado **uma
+única vez**, na criação.
+
+### `plan_proposals`
+
+| Campo               | Descrição                                               |
+| ------------------- | ------------------------------------------------------- |
+| `id`                | UUID                                                    |
+| `user_id`           | Dono (derivado do token)                                |
+| `token_id`          | Token que propôs (auditoria: qual agente)               |
+| `target_plan_id`    | Ficha alvo; nulo = proposta de ficha nova               |
+| `payload`           | `jsonb` no formato de importação (`formatVersion: 1`)   |
+| `title` / `summary` | Título curto e resumo do que muda, escritos pelo agente |
+| `rationale`         | Justificativa (por que essa mudança, com base em quê)   |
+| `status`            | `pending` / `approved` / `rejected` / `expired`         |
+| `created_at`        | Criação                                                 |
+| `decided_at`        | Quando o usuário aprovou/recusou                        |
+| `resulting_plan_id` | Ficha criada/afetada na aprovação                       |
+| `resulting_version` | Número da versão gerada na aprovação                    |
+
+O payload é o mesmo contrato da importação
+(`src/domain/plan-import.ts`): o agente pode enviar JSON ou
+Markdown, o gateway converte/valida com o parser e o schema
+existentes e grava já normalizado. Proposta inválida nem nasce —
+o erro volta para o agente corrigir.
+
+### `api_audit_log`
+
+`token_id`, `user_id`, ferramenta/endpoint chamado, escopo usado,
+status (ok/erro/negado) e `created_at`. **Sem payload**: nada de
+conteúdo de ficha, medida ou token no log. Visível ao usuário em
+Ajustes ("últimas chamadas do seu agente"), com retenção curta
+(ex.: 90 dias, rotina de limpeza no espírito da migration 0006).
+
+### Origem registrada
+
+Aprovar uma proposta materializa a ficha pela mesma lógica
+transacional das RPCs atuais (`import_workout_plan` /
+`save_workout_plan`, migrations 0002/0003/0007), registrando a
+origem como **`ai_proposal`** na versão e no `import_batches` —
+hoje as constraints aceitam `manual`/`import_json`/
+`import_markdown`/`ai` desde a 0001, então a fase 2 inclui uma
+migration estendendo o check para `ai_proposal` (ou reusar `ai` e
+ligar ao `plan_proposals.id`; decidir na implementação, o
+importante é a trilha ficha → proposta → token).
+
+## Escopos
+
+| Escopo       | Permite                                                             | Fase |
+| ------------ | ------------------------------------------------------------------- | ---- |
+| `read`       | Ler fichas, sessões, evolução, medidas, atividades e resumos        | 1    |
+| `propose`    | Criar proposta de ficha (nova ou nova versão) e listar as próprias  | 2    |
+| `write_logs` | Registrar atividade avulsa e medida corporal, marcadas com a origem | 3    |
+
+Explicitamente **fora de qualquer escopo**: apagar dados, editar ou
+apagar histórico (sessões, séries, medidas já registradas), alterar
+ficha direto sem proposta, aprovar/recusar proposta, gerenciar
+tokens. Escopo padrão ao criar token: **só `read`**; ligar escopo
+de escrita pede confirmação reforçada na tela.
+
+Registros via `write_logs` nascem marcados como vindos de agente
+(coluna de origem ou `token_id` na linha) para o usuário distinguir
+do que ele mesmo lançou — e continuam editáveis/excluíveis por ele
+no app, como qualquer registro.
+
+## Ferramentas MCP e endpoints REST
+
+Mesma lógica, dois transportes. Nome da ferramenta = operação;
+REST usa `GET /v1/...` para leitura e `POST` para proposta/registro.
+
+| Ferramenta            | Escopo    | O que devolve/faz                                                                                         |
+| --------------------- | --------- | --------------------------------------------------------------------------------------------------------- |
+| `get_profile_summary` | `read`    | Nome, timezone, ficha ativa, último treino, peso atual — o "quem é" em uma chamada                        |
+| `list_plans`          | `read`    | Fichas (ativas e arquivadas) com versão atual e divisões, sem prescrição completa                         |
+| `get_plan`            | `read`    | Uma ficha na versão atual, divisões e prescrições (formato da exportação individual)                      |
+| `list_sessions`       | `read`    | Sessões com filtros de data e status; resumo por sessão, sem séries                                       |
+| `get_session`         | `read`    | Uma sessão com exercícios e séries                                                                        |
+| `exercise_evolution`  | `read`    | Série histórica de um exercício (carga máx./volume/1RM estimado), como na tela Evolução                   |
+| `list_measurements`   | `read`    | Medidas por tipo e período                                                                                |
+| `list_activities`     | `read`    | Atividades avulsas por período                                                                            |
+| `weekly_summary`      | `read`    | Agregado pronto para check-in: treinos da semana, volume, atividades, peso e variação vs. semana anterior |
+| `propose_plan`        | `propose` | Cria proposta (payload Markdown ou JSON + título/resumo/justificativa); devolve o id e o status `pending` |
+| `list_my_proposals`   | `propose` | Propostas do token/usuário e seus status (para o agente saber se foi aprovada)                            |
+
+Convenções:
+
+- Datas locais `YYYY-MM-DD` no timezone do perfil; números como
+  números; enums com os valores do banco (mesmas regras da
+  exportação).
+- Erros em formato estável (`code` + mensagem em pt-BR): token
+  inválido/revogado, escopo insuficiente, payload inválido (com os
+  erros de validação, incluindo linha do Markdown), não encontrado.
+- `weekly_summary` é a ferramenta-estrela do check-in: o agente não
+  precisa baixar o histórico inteiro para conversar sobre a semana.
+
+## Fluxo de proposta
+
+1. O agente lê o contexto (`weekly_summary`, `get_plan`,
+   `exercise_evolution`) e chama `propose_plan` com a ficha completa
+   proposta (não um patch: o payload é a ficha inteira no formato
+   de importação, como na edição manual que gera nova versão).
+2. A proposta nasce `pending` e aparece no app: badge na home e
+   seção em Ajustes → Integração com IA.
+3. O usuário abre a proposta e vê título, resumo, justificativa do
+   agente e um **diff legível** contra a versão atual da ficha
+   alvo: divisões e exercícios adicionados/removidos, prescrição
+   alterada (séries/reps/descanso/RIR), alternativas e superséries.
+   Para ficha nova, a prévia é a mesma da importação.
+4. **Aprovar** materializa via RPC transacional existente: nova
+   versão da ficha alvo (sessões passadas intactas, como sempre) ou
+   ficha nova, com origem `ai_proposal` e vínculo à proposta.
+   **Recusar** arquiva a proposta sem tocar em nada.
+5. Proposta pendente **expira em 30 dias** (rotina marca
+   `expired`), para não acumular rascunho esquecido. O agente pode
+   consultar o desfecho com `list_my_proposals`.
+
+O diff é calculado no front a partir dos dois payloads (atual ×
+proposto) — função pura, testável, sem migration.
+
+## Segurança
+
+- Token com prefixo `het_` + aleatório forte (≥ 32 bytes,
+  base64url); no banco só o SHA-256. Comparação por hash, nunca
+  por token em claro.
+- Mostrado uma única vez na criação, com botão de copiar e aviso
+  de guardar como senha. Depois, só o prefixo identifica o token.
+- Revogação imediata (o gateway valida a cada chamada; sem cache
+  de token válido além da requisição).
+- Expiração opcional na criação (ex.: 30/90/365 dias ou nunca).
+- **Rate limit por token** (ex.: 60 req/min, 1.000/dia — folga para
+  agente, trava para abuso), aplicado no gateway e registrado no
+  audit log quando estourar.
+- Audit log visível ao usuário; **nunca logar o token** (nem em
+  erro, nem em debug da função).
+- Escopo mínimo por padrão (`read`); escrita exige ligar
+  conscientemente, com confirmação reforçada.
+- O gateway não aceita `user_id` do cliente em nenhuma operação;
+  o dono vem do token, forçado nas RPCs.
+
+## UX — Ajustes → Integração com IA
+
+Nova seção na tela de Ajustes:
+
+- **Criar token**: nome, escopos (checkboxes com explicação de uma
+  linha cada; `read` pré-marcado), validade opcional. Ao criar,
+  mostra o token uma vez + **instruções de conexão prontas para
+  copiar**: URL do endpoint MCP, header `Authorization` e um
+  exemplo de configuração genérico.
+- **Tokens existentes**: nome, prefixo, escopos, criado em, último
+  uso, validade e botão **Revogar** (com confirmação).
+- **Propostas pendentes**: lista com badge; tocar abre a tela de
+  revisão com diff, aprovar e recusar. Badge também na home
+  quando houver proposta esperando.
+- **Últimas chamadas**: resumo do audit log (ferramenta, quando,
+  ok/erro), para o usuário enxergar o que o agente fez.
+
+## Fases de implementação
+
+### Fase 1 — Tokens + leitura (REST e MCP)
+
+Migration das três tabelas (audit já nasce), RPCs de leitura com
+validação de token/escopo, Edge Function com `/mcp` e `/v1`,
+seção em Ajustes para criar/listar/revogar token.
+
+Aceite: criar token só `read` no app, conectar um cliente MCP com
+o header, `weekly_summary` e `list_sessions` respondendo com os
+dados do dono; token revogado ou sem escopo recebe erro claro;
+nenhuma chamada enxerga dado de outro usuário (teste com dois
+usuários); audit log registrando sem payload.
+
+### Fase 2 — Propostas com aprovação no app
+
+Escopo `propose`, `propose_plan`/`list_my_proposals`, tela de
+revisão com diff, aprovação materializando via RPC existente com
+origem registrada, expiração de 30 dias.
+
+Aceite: agente propõe nova versão da ficha atual em Markdown;
+usuário vê o diff, aprova e a ficha ganha a versão seguinte sem
+tocar no histórico; recusar não muda nada; proposta inválida é
+rejeitada na criação com erros legíveis para o agente.
+
+### Fase 3 — Escrita de registros + OAuth
+
+Escopo `write_logs` (atividade/medida com marcação de origem) e
+OAuth 2.1 conforme a spec MCP, mantendo token pessoal como opção.
+
+Aceite: agente registra uma atividade e ela aparece no Histórico
+marcada como vinda dele; cliente MCP com OAuth conecta sem token
+colado à mão.
+
+### Riscos
+
+- **Edge Function no plano free**: limites de invocação e cold
+  start existem; para uso pessoal (check-in semanal, propostas
+  ocasionais) a folga é grande. Se apertar, gateway migra para
+  Cloudflare Worker sem mudar contrato nem RPCs.
+- **Compatibilidade de clientes MCP**: Streamable HTTP é o
+  transporte atual da spec, mas clientes variam no suporte a
+  header customizado; o REST equivalente cobre quem não falar MCP
+  direito, e as instruções de conexão devem ser testadas com o
+  cliente real do Ivan na fase 1.
+- **Token vazado** age com os escopos dele: mitigado por escopo
+  mínimo, expiração, revogação e audit log — mas é o risco que
+  justifica proposta com aprovação em vez de escrita direta.
+- **Payload de proposta grande/errado**: validação pelo schema
+  existente antes de gravar e limite de tamanho no gateway.
+
+## Perguntas abertas
+
+1. **Validade padrão do token**: sem expiração (revoga quando
+   quiser) ou validade padrão de 90 dias com renovação manual?
+2. **Aprovação de proposta** só em Ajustes ou também com atalho na
+   home (badge + card "proposta esperando")? O desenho prevê os
+   dois; confirmar se o card na home não polui.
+3. **`write_logs` entra mesmo** (agente registrando atividade/
+   medida por você) ou leitura + proposta já bastam e registro
+   continua só manual no app?
+4. **Um token por agente ou um token só** para tudo? O desenho
+   suporta vários com escopos distintos (ex.: um `read` para
+   check-in, um `propose` separado) — vale a complexidade na tela
+   ou simplifica para um token por usuário na v1?
