@@ -56,7 +56,8 @@ interface CreatedToken {
 interface AuditEntry {
   id: string
   token_name: string
-  token_prefix: string
+  /** Nulo quando o token já foi limpo (revogado há +30 dias). */
+  token_prefix: string | null
   tool: string
   scope: string
   status: string
@@ -452,6 +453,12 @@ export function AiIntegrationSettings() {
               </ul>
             )}
           </div>
+
+          <p className="text-xs text-muted-foreground">
+            Chamadas do agente ficam registradas por 90 dias; tokens revogados
+            são removidos após 30 dias (propostas e registros feitos por eles
+            permanecem).
+          </p>
 
           {/* Instruções de conexão (sem token real) */}
           {urls && (

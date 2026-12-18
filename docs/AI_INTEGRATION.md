@@ -549,3 +549,32 @@ insuficiente, corpo inválido), das utilidades de escopo e da
 origem no CSV; o aceite completo (agente real registrando,
 selo no aparelho, retentativa idempotente) pede o ambiente
 publicado e um token novo com `write_logs`.
+
+## Retenção e limpezas (migration 0011)
+
+Pedido do Ivan em 2026-12-18: o log de chamadas já tinha retenção,
+mas tokens revogados ficavam para sempre. Estado das rotinas
+semanais (pg_cron, domingo UTC):
+
+- **Chamadas do agente** (`api_audit_log`, sem payload): 90 dias
+  (`cleanup_api_audit_log`, 04:30, migration 0008).
+- **Tokens revogados**: apagados 30 dias após a revogação
+  (`cleanup_revoked_api_tokens`, 04:55, migration 0011). O
+  histórico gerado sobrevive: `plan_proposals` e `api_audit_log`
+  ganharam snapshot do nome do agente (`proposed_by_name`,
+  `token_name`, preenchidos no backfill e nas RPCs de escrita) e
+  as FKs viraram `on delete set null (token_id)`; leituras usam
+  `coalesce(snapshot, nome atual, 'agente removido')`. Atividades e
+  medidas já tinham `source_token_name` (migration 0010). As
+  linhas de idempotência (`ai_write_requests`) caem em cascade
+  com o token — token revogado não repete chamada.
+- **Propostas pendentes**: expiram em 30 dias (04:45, migration
+  0009); decididas permanecem como histórico.
+- **Idempotência** (`ai_write_requests`): 90 dias (04:50,
+  migration 0010).
+
+A tela Ajustes → Integração com IA mostra a nota de retenção
+("Chamadas do agente ficam registradas por 90 dias; tokens
+revogados são removidos após 30 dias…"). Ordem de publicação:
+**migration 0011 → front** (gateway não muda; assinaturas das RPCs
+são as mesmas).

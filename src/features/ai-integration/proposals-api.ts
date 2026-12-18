@@ -21,7 +21,8 @@ export interface PlanProposalSummary {
   target_plan_id: string | null
   target_plan_name: string | null
   proposed_by: string
-  token_prefix: string
+  /** Nulo quando o token já foi limpo (revogado há +30 dias). */
+  token_prefix: string | null
   created_at: string
   expires_at: string
   decided_at: string | null

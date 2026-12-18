@@ -277,7 +277,8 @@ export function ProposalReviewPage() {
         <h1 className="text-2xl font-bold tracking-tight">{proposal.title}</h1>
         <p className="flex flex-wrap items-center gap-x-2 text-sm text-muted-foreground">
           <Bot className="size-4" />
-          Proposto por {proposal.proposed_by} ({proposal.token_prefix}…) em{' '}
+          Proposto por {proposal.proposed_by}
+          {proposal.token_prefix ? ` (${proposal.token_prefix}…)` : ''} em{' '}
           {formatDateTime(proposal.created_at)} ·{' '}
           {PROPOSAL_STATUS_LABELS[proposal.status]}
           {isPending && ` · expira em ${formatDate(proposal.expires_at)}`}
