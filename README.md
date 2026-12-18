@@ -116,8 +116,8 @@ supabase db push        # aplica as migrations
       exercício sem carga, direito × esquerdo no unilateral, recorde
       pessoal, variação e sessões com as séries; Recharts lazy, sem
       migration nova
-- [x] Peso e medidas corporais com gráfico (`/medidas`, atalho na home
-      e em Ajustes): registro por data (um por tipo/data, salvar de novo
+- [x] Peso e medidas corporais com gráfico (`/medidas`, item próprio
+      da barra inferior e card na home): registro por data (um por tipo/data, salvar de novo
       atualiza; índice único na migration 0004), peso, braço/coxa/
       panturrilha direito e esquerdo (migration 0005; registros antigos
       sem lado preservados), peito/cintura/quadril/pescoço/% gordura,
@@ -158,8 +158,11 @@ supabase db push        # aplica as migrations
 - [x] Registro retroativo: lançar um treino de um dia passado (ficha,
       treino e data), com duração aproximada e histórico/rotação pela
       data do treino
-- [x] Tela de Configurações (aba Ajustes): avisos de descanso
-      (diagnóstico de vibração, som liga/desliga, notificação) e conta
+- [x] Tela de Configurações (engrenagem na barra superior, entre o
+      selo online/offline e o botão de sair; barra inferior: Início,
+      Fichas, Histórico, Medidas): avisos de descanso (diagnóstico de
+      vibração, som liga/desliga, notificação), exportação, integração
+      com IA, limpeza de canceladas e conta
 
 Fora do MVP: dieta/alimentação, IA dentro do app, importação por
 PDF/foto, relatórios avançados, social, área de personal/aluno e
@@ -174,8 +177,13 @@ pelo usuário no app, sem IA embutida — está em
 [`docs/AI_INTEGRATION.md`](docs/AI_INTEGRATION.md), em fases:
 tokens + leitura (**Fase 1 implementada**: migration 0008, Edge
 Function `ai-gateway` com MCP/REST de leitura e seção em Ajustes →
-Integração com IA), propostas com aprovação, escrita de registros +
-OAuth.
+Integração com IA), propostas com aprovação (**Fase 2
+implementada**: migration 0009, escopo `propose` sempre junto de
+`read`, `propose_plan`/`list_my_proposals` no MCP e
+`POST`/`GET /v1/proposals` no REST, card de proposta pendente na
+Home e em Fichas, tela de revisão com diff em `/propostas/:id`;
+token antigo só de leitura não propõe — é preciso gerar um novo com
+"Propor ficha"), escrita de registros + OAuth.
 
 **Critério de pronto do MVP:** registrar 2 semanas de treinos reais pelo
 celular na academia e ver histórico e evolução de carga sem precisar de
@@ -194,7 +202,7 @@ src/
   lib/          Cliente Supabase, banco local (Dexie) e utilidades
 supabase/
   migrations/   Schema versionado do Postgres
-  functions/    Edge Functions (ai-gateway: MCP/REST de leitura p/ IA)
+  functions/    Edge Functions (ai-gateway: MCP/REST p/ IA)
   seed.sql      Exercícios genéricos do sistema
 docs/           Arquitetura e modelo de dados
 ```
@@ -231,7 +239,7 @@ Limitações honestas da plataforma:
   "pedir permissão de vibração": o Chrome ignora `navigator.vibrate`
   sem interação prévia com a página, bloqueia vibração de página
   oculta/background, e o usuário pode bloquear a vibração do site nas
-  configurações do site. O card **"Avisos de descanso"** em **Configurações** (aba Ajustes) tem
+  configurações do site. O card **"Avisos de descanso"** em **Configurações** (engrenagem no topo) tem
   um botão **"Testar vibração"** que mostra se o navegador aceitou ou
   recusou o comando, para diagnosticar onde está o bloqueio.
 - **Notificação é permissão separada** e é o caminho que vibra mesmo

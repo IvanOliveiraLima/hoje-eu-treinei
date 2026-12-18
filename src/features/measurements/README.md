@@ -1,7 +1,7 @@
 # measurements
 
-Peso e medidas corporais (`/medidas`, atalho "Registrar medidas" na
-home e link em Ajustes): registro rápido por data — peso, braço,
+Peso e medidas corporais (`/medidas`, item próprio da barra
+inferior e atalho "Registrar medidas" na home): registro rápido por data — peso, braço,
 coxa e panturrilha com lado direito e esquerdo separados (pares lado
 a lado no formulário, preenchimento independente), peito, cintura,
 quadril, pescoço e % de gordura, preenchendo só o que foi medido —

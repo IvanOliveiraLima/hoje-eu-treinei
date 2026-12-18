@@ -185,7 +185,7 @@ describe('gateway MCP', () => {
     expect(payload.result.serverInfo.name).toBe('hoje-eu-treinei')
   })
 
-  it('tools/list lista as 9 ferramentas de leitura com schema', async () => {
+  it('tools/list lista as ferramentas de leitura e proposta com schema', async () => {
     const { handle } = setup()
     const response = await handle(
       mcp({ jsonrpc: '2.0', id: 1, method: 'tools/list' }),
@@ -208,6 +208,8 @@ describe('gateway MCP', () => {
       'list_measurements',
       'list_activities',
       'weekly_summary',
+      'propose_plan',
+      'list_my_proposals',
     ])
     expect(tools[0].inputSchema).toMatchObject({ type: 'object' })
   })
@@ -313,5 +315,144 @@ describe('gateway MCP', () => {
     )
     expect(invalid.status).toBe(400)
     expect(JSON.parse(invalid.body).error.code).toBe(-32700)
+  })
+})
+
+describe('gateway propostas (Fase 2)', () => {
+  const payload = {
+    formatVersion: 1,
+    name: 'Hipertrofia v2',
+    workouts: [
+      {
+        code: 'A',
+        name: 'Superiores',
+        exercises: [
+          { exercise: 'Supino reto', sets: 4, repsMin: 8, repsMax: 12 },
+        ],
+      },
+    ],
+  }
+
+  it('MCP propose_plan chama ai_propose_plan com payload e alvo', async () => {
+    const { handle, calls } = setup(() => ({ id: 'prop-1', status: 'pending' }))
+    const response = await handle(
+      mcp({
+        jsonrpc: '2.0',
+        id: 7,
+        method: 'tools/call',
+        params: {
+          name: 'propose_plan',
+          arguments: {
+            payload,
+            title: 'Nova versão',
+            summary: 'Mais volume de braço',
+            rationale: 'Evolução estagnada',
+            target_plan_id: PLAN_ID,
+          },
+        },
+      }),
+    )
+    expect(response.status).toBe(200)
+    expect(JSON.parse(response.body).result.isError).toBe(false)
+    expect(calls[0]).toMatchObject({
+      fn: 'ai_propose_plan',
+      params: {
+        p_payload: payload,
+        p_title: 'Nova versão',
+        p_target_plan_id: PLAN_ID,
+      },
+    })
+    expect(JSON.stringify(calls)).not.toContain(TOKEN)
+  })
+
+  it('MCP propose_plan sem payload é erro de ferramenta auditado com escopo propose', async () => {
+    const { handle, calls } = setup()
+    const response = await handle(
+      mcp({
+        jsonrpc: '2.0',
+        id: 8,
+        method: 'tools/call',
+        params: { name: 'propose_plan', arguments: { title: 'x' } },
+      }),
+    )
+    const result = JSON.parse(response.body).result
+    expect(result.isError).toBe(true)
+    expect(JSON.parse(result.content[0].text).error.code).toBe('HET_VALIDATION')
+    expect(calls).toHaveLength(1)
+    expect(calls[0]).toMatchObject({
+      fn: 'ai_record_rejected',
+      params: { p_tool: 'propose_plan', p_scope: 'propose' },
+    })
+  })
+
+  it('REST POST /v1/proposals cria com 201 e GET lista', async () => {
+    const { handle, calls } = setup(() => ({ id: 'prop-1', status: 'pending' }))
+    const created = await handle(
+      request({
+        method: 'POST',
+        path: '/v1/proposals',
+        body: JSON.stringify({ payload, title: 'Nova versão' }),
+      }),
+    )
+    expect(created.status).toBe(201)
+    expect(calls[0]).toMatchObject({
+      fn: 'ai_propose_plan',
+      params: { p_payload: payload, p_target_plan_id: null },
+    })
+
+    const listed = await handle(request({ path: '/v1/proposals?limit=5' }))
+    expect(listed.status).toBe(200)
+    expect(calls[1]).toMatchObject({
+      fn: 'ai_list_my_proposals',
+      params: { p_limit: 5 },
+    })
+  })
+
+  it('REST POST /v1/proposals com corpo inválido é 400 auditado', async () => {
+    const { handle, calls } = setup()
+    const response = await handle(
+      request({ method: 'POST', path: '/v1/proposals', body: '{oops' }),
+    )
+    expect(response.status).toBe(400)
+    expect(JSON.parse(response.body).error.code).toBe('HET_VALIDATION')
+    expect(calls[0]).toMatchObject({
+      fn: 'ai_record_rejected',
+      params: { p_tool: 'propose_plan', p_scope: 'propose' },
+    })
+    expect(
+      (await handle(request({ method: 'DELETE', path: '/v1/proposals' })))
+        .status,
+    ).toBe(405)
+  })
+
+  it('token sem escopo propose recebe 403 no REST e no MCP', async () => {
+    const behavior = (fn: string) => {
+      if (fn === 'ai_record_rejected') return true
+      throw new Error('HET_FORBIDDEN_SCOPE: sem escopo propose.')
+    }
+    const rest = setup(behavior)
+    const restResponse = await rest.handle(
+      request({
+        method: 'POST',
+        path: '/v1/proposals',
+        body: JSON.stringify({ payload }),
+      }),
+    )
+    expect(restResponse.status).toBe(403)
+    expect(rest.calls.at(-1)).toMatchObject({
+      fn: 'ai_record_rejected',
+      params: { p_scope: 'propose', p_status: 'denied' },
+    })
+
+    const mcpSetup = setup(behavior)
+    const mcpResponse = await mcpSetup.handle(
+      mcp({
+        jsonrpc: '2.0',
+        id: 9,
+        method: 'tools/call',
+        params: { name: 'list_my_proposals', arguments: {} },
+      }),
+    )
+    expect(mcpResponse.status).toBe(403)
   })
 })

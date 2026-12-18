@@ -22,9 +22,12 @@ import {
   scopeLabel,
   type ApiTokenSummary,
 } from './ai-integration-utils'
+import { ProposalListItem } from './ProposalPages'
+import { usePlanProposals } from './proposals-api'
 
 /**
- * Seção "Integração com IA" das Configurações (Fase 1: leitura).
+ * Seção "Integração com IA" das Configurações (leitura + propostas
+ * de ficha com aprovação no app).
  *
  * O usuário cria tokens pessoais (um por agente), copia as
  * instruções de conexão MCP/REST e revoga quando quiser. O token
@@ -68,6 +71,7 @@ async function copyText(text: string): Promise<boolean> {
 
 export function AiIntegrationSettings() {
   const [name, setName] = useState('')
+  const [withPropose, setWithPropose] = useState(false)
   const [creating, setCreating] = useState(false)
   const [created, setCreated] = useState<CreatedToken | null>(null)
   const [revokingId, setRevokingId] = useState<string | null>(null)
@@ -85,6 +89,11 @@ export function AiIntegrationSettings() {
     queryFn: () =>
       rpcJson<AuditEntry[]>('list_my_api_audit_log', { p_limit: 10 }),
   })
+  const proposalsQuery = usePlanProposals()
+  const proposals = proposalsQuery.data ?? []
+  const recentDecided = proposals
+    .filter((proposal) => proposal.status !== 'pending')
+    .slice(0, 5)
   const tokens = Array.isArray(tokensQuery.data) ? tokensQuery.data : []
   const audit = Array.isArray(auditQuery.data) ? auditQuery.data : []
   const loading = tokensQuery.isLoading
@@ -109,7 +118,7 @@ export function AiIntegrationSettings() {
     try {
       const result = await rpcJson<CreatedToken>('create_api_token', {
         p_name: trimmed,
-        p_scopes: ['read'],
+        p_scopes: withPropose ? ['read', 'propose'] : ['read'],
       })
       setCreated(result)
       setName('')
@@ -162,9 +171,13 @@ export function AiIntegrationSettings() {
             <CardTitle>Integração com IA</CardTitle>
             <CardDescription>
               Gere um token para o seu agente de IA ler seus treinos (fichas,
-              sessões, evolução, medidas e o resumo da semana) via MCP ou REST.
-              Um token por agente, só leitura por enquanto, sem expiração —
-              revogue quando quiser. O agente não altera nem apaga nada.
+              sessões, evolução, medidas e o resumo da semana) via MCP ou REST
+              e, se você marcar, propor ficha nova ou nova versão para você
+              aprovar aqui no app. Um token por agente, sem expiração — revogue
+              quando quiser. O agente nunca altera nem apaga nada direto:
+              proposta só vira ficha com a sua aprovação. Token antigo só de
+              leitura não propõe; para propor, gere um token novo com “Propor
+              ficha” marcado.
             </CardDescription>
           </div>
         </CardHeader>
@@ -203,8 +216,12 @@ export function AiIntegrationSettings() {
                   <input
                     type="checkbox"
                     className="mt-1 size-4 shrink-0"
-                    checked={option.scope === 'read'}
-                    disabled
+                    checked={
+                      option.scope === 'read' ||
+                      (option.scope === 'propose' && withPropose)
+                    }
+                    disabled={!option.available || option.scope === 'read'}
+                    onChange={(event) => setWithPropose(event.target.checked)}
                     aria-label={`Escopo ${option.label}`}
                   />
                   <span className="text-sm">
@@ -262,6 +279,29 @@ export function AiIntegrationSettings() {
                   Já guardei
                 </Button>
               </div>
+            </div>
+          )}
+
+          {/* Propostas de ficha */}
+          {(proposals.length > 0 || proposalsQuery.isLoading) && (
+            <div className="flex flex-col gap-2">
+              <h3 className="text-sm font-medium">Propostas de ficha</h3>
+              {proposalsQuery.isLoading ? (
+                <p className="flex items-center gap-2 text-sm text-muted-foreground">
+                  <LoaderCircle className="size-4 animate-spin" /> Carregando…
+                </p>
+              ) : (
+                <>
+                  {proposals
+                    .filter((proposal) => proposal.status === 'pending')
+                    .map((proposal) => (
+                      <ProposalListItem key={proposal.id} proposal={proposal} />
+                    ))}
+                  {recentDecided.map((proposal) => (
+                    <ProposalListItem key={proposal.id} proposal={proposal} />
+                  ))}
+                </>
+              )}
             </div>
           )}
 

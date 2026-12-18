@@ -1,7 +1,6 @@
-import { CircleUserRound, LogOut, Ruler } from 'lucide-react'
-import { Link, useNavigate } from 'react-router-dom'
+import { CircleUserRound, LogOut } from 'lucide-react'
+import { useNavigate } from 'react-router-dom'
 import { Button } from '../../components/ui/button'
-import { buttonVariants } from '../../components/ui/button-variants'
 import {
   Card,
   CardContent,
@@ -16,9 +15,9 @@ import { CleanupSettings } from './CleanupSettings'
 import { RestAlertSettings } from '../sessions/RestAlertSettings'
 
 /**
- * Tela de configurações: reúne os ajustes do app num lugar só.
- * Novas configurações entram como seções/cards aqui, em vez de
- * poluir a home — que fica focada no treino do dia.
+ * Tela de configurações (engrenagem na barra superior): reúne os
+ * ajustes técnicos do app num lugar só. Peso e medidas saiu daqui
+ * e virou item próprio da barra inferior (Medidas).
  */
 export function SettingsPage() {
   const { user, signOut } = useAuth()
@@ -42,29 +41,6 @@ export function SettingsPage() {
       </header>
 
       <RestAlertSettings />
-
-      <section aria-label="Peso e medidas">
-        <Card>
-          <CardHeader className="flex-row items-start gap-3 space-y-0">
-            <Ruler className="mt-0.5 size-5 shrink-0 text-primary" />
-            <div className="flex flex-col gap-1.5">
-              <CardTitle>Peso e medidas</CardTitle>
-              <CardDescription>
-                Registre peso e medidas corporais e acompanhe a evolução com
-                gráfico e meta opcional.
-              </CardDescription>
-            </div>
-          </CardHeader>
-          <CardContent>
-            <Link
-              to="/medidas"
-              className={buttonVariants({ variant: 'secondary' })}
-            >
-              Abrir peso e medidas
-            </Link>
-          </CardContent>
-        </Card>
-      </section>
 
       <ExportSettings />
 

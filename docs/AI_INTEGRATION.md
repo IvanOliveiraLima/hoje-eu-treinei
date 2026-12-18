@@ -1,8 +1,9 @@
 # Integração com IA — desenho
 
-Documento de desenho (pós-MVP). **Fase 1 implementada** (tokens +
-leitura via MCP/REST — ver "Status da Fase 1" no fim); fases 2 e 3
-seguem como desenho. Prioridade
+Documento de desenho (pós-MVP). **Fases 1 e 2 implementadas**
+(tokens + leitura via MCP/REST e propostas de ficha com aprovação
+no app — ver "Status da Fase 1" e "Status da Fase 2" no fim); a
+fase 3 segue como desenho. Prioridade
 definida com o Ivan: integração com IA primeiro, depois melhorias
 visuais e relatórios. A ponte manual de hoje — exportar JSON/CSV
 ([`EXPORT.md`](EXPORT.md)) e importar ficha em Markdown/JSON
@@ -316,17 +317,22 @@ dados do dono; token revogado ou sem escopo recebe erro claro;
 nenhuma chamada enxerga dado de outro usuário (teste com dois
 usuários); audit log registrando sem payload.
 
-### Fase 2 — Propostas com aprovação no app
+### Fase 2 — Propostas com aprovação no app ✅ implementada
 
 Escopo `propose`, `propose_plan`/`list_my_proposals`, card de
 proposta pendente na Home e na tela de Fichas, tela de revisão
 com diff, aprovação materializando via RPC existente com origem
 registrada, expiração de 30 dias.
 
-Aceite: agente propõe nova versão da ficha atual em Markdown;
-usuário vê o diff, aprova e a ficha ganha a versão seguinte sem
-tocar no histórico; recusar não muda nada; proposta inválida é
-rejeitada na criação com erros legíveis para o agente.
+Aceite: agente propõe nova versão da ficha atual; usuário vê o
+diff, aprova e a ficha ganha a versão seguinte sem tocar no
+histórico; recusar não muda nada; proposta inválida é rejeitada na
+criação com erros legíveis para o agente. **Decisão de
+implementação:** o gateway aceita só o payload JSON do formato de
+importação (`formatVersion 1`) — o parser de Markdown vive no
+front e duplicá-lo na Edge Function criaria duas fontes de verdade;
+agentes que preferirem Markdown podem gerá-lo para o usuário colar
+em Fichas → Importar, como hoje. Detalhes em "Status da Fase 2".
 
 ### Fase 3 — Escrita de registros + OAuth
 
@@ -415,3 +421,64 @@ front**. Validação local: testes unitários do roteamento MCP/REST
 com RPC mockada e das utilidades da tela; o aceite completo
 (conectar cliente MCP real, isolamento entre dois usuários) pede o
 ambiente publicado.
+
+## Status da Fase 2 (implementada)
+
+Peças entregues:
+
+- **Migration `0009_ai_plan_proposals.sql`**: tabela
+  `plan_proposals` (payload `formatVersion 1`, título/resumo/
+  justificativa, status `pending`/`approved`/`rejected`/`expired`,
+  `expires_at` de 30 dias, vínculo com a versão resultante), RLS
+  de leitura do dono e escrita só via RPCs. Origem `ai_proposal`
+  liberada nas constraints de `plan_versions`/`import_batches`.
+- **Escopo `propose`**: `create_api_token` passa a aceitá-lo,
+  sempre acompanhado de `read` (propor exige contexto; pedir só
+  `propose` concede `read` + `propose`). `write_logs` continua
+  recusado até a Fase 3. **Token antigo só com `read` não ganha
+  `propose`** e não há edição de escopos de token existente, de
+  propósito: escopo novo = token novo, revogável separadamente.
+  Quem já tinha token de leitura precisa gerar um token novo com
+  "Propor ficha" marcado em Ajustes → Integração com IA.
+- **RPCs do gateway** (só `service_role`, mesma autorização/rate
+  limit/auditoria da Fase 1, agora generalizada por escopo em
+  `ai_authorize`): `ai_propose_plan` valida o payload fundo
+  (`validate_ai_plan_payload`, espelhando o schema de importação
+  do front), confere que a ficha alvo é do dono e está ativa,
+  limita a 5 propostas `pending` por usuário e insere a proposta;
+  `ai_list_my_proposals` devolve status sem o payload.
+- **RPCs do usuário** (`auth.uid()`): `list_my_plan_proposals`
+  (pendentes primeiro + recentes decididas, com nome do agente e
+  da ficha alvo), `get_my_plan_proposal` (com payload, para a tela
+  de revisão), `approve_plan_proposal` (transacional, com lock da
+  linha: com alvo, atualiza nome/objetivo e cria a próxima versão
+  com origem `ai_proposal` pela lógica existente; sem alvo, cria a
+  ficha nova; registra `import_batches` e o vínculo
+  proposta → versão) e `reject_plan_proposal`. Aprovar/recusar
+  proposta decidida ou expirada é erro em pt-BR; aprovar duas
+  vezes não passa.
+- **Expiração**: proposta `pending` expira em 30 dias. A leitura
+  (listar/detalhe) e a criação de nova proposta marcam as vencidas
+  do usuário na hora; rotina semanal via pg_cron
+  (`expire-plan-proposals`, domingo 04:45 UTC) marca o restante.
+- **Gateway**: ferramentas MCP `propose_plan` e
+  `list_my_proposals`; REST `POST /v1/proposals` (201) e
+  `GET /v1/proposals`. Só JSON no gateway (decisão acima); erros
+  mapeados como na Fase 1 e auditoria de rejeição com o escopo da
+  ferramenta.
+- **Front**: card de proposta pendente na **Home** e na tela de
+  **Fichas** (decisão do Ivan), lista também em Ajustes →
+  Integração com IA; tela de revisão em `/propostas/:id` com
+  título, resumo, justificativa, agente de origem, ficha alvo e
+  **diff legível** contra a versão atual (divisões/exercícios
+  novos, removidos e alterados, função pura testada em
+  `proposal-diff.ts`; sem alvo, mostra a ficha proposta inteira);
+  aprovar/recusar com confirmação e, após aprovar, navegação para
+  a ficha. Criação de token com "Propor ficha" habilitado
+  (`write_logs` segue "em breve").
+
+Ordem de publicação: **migration 0009 → deploy da Edge Function →
+front**. Validação local: testes do diff puro e do gateway com RPC
+mockada (propose/list, REST POST/GET, escopo insuficiente); o
+aceite completo (agente real propondo, aprovação no aparelho) pede
+o ambiente publicado e um token novo com `propose`.

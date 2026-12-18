@@ -12,6 +12,7 @@ import {
   ExerciseEvolutionPage,
 } from '../features/evolution/EvolutionPages'
 import { NewActivityPage } from '../features/activities/ActivityFormPage'
+import { ProposalReviewPage } from '../features/ai-integration/ProposalPages'
 import { HistoryPage } from '../features/history/HistoryPage'
 import { MeasurementsPage } from '../features/measurements/MeasurementsPage'
 import { SettingsPage } from '../features/settings/SettingsPage'
@@ -59,6 +60,7 @@ export function App() {
               path="/atividades/:id/editar"
               element={<Navigate to="/historico" replace />}
             />
+            <Route path="/propostas/:id" element={<ProposalReviewPage />} />
             <Route path="/configuracoes" element={<SettingsPage />} />
           </Route>
         </Route>

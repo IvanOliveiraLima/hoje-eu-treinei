@@ -17,6 +17,7 @@ import {
   CardTitle,
 } from '../components/ui/card'
 import { HomeActivitiesCard } from '../features/activities/HomeActivitiesCard'
+import { PendingProposalsCard } from '../features/ai-integration/ProposalPages'
 import { useAuth } from '../features/auth/auth-context'
 import { HomeMeasurementsCard } from '../features/measurements/HomeMeasurementsCard'
 import { usePlanDetail, usePlans } from '../features/plans/plans-hooks'
@@ -71,6 +72,8 @@ export function HomePage() {
         </h1>
         <p className="text-sm text-muted-foreground">Hoje é dia de treinar?</p>
       </header>
+
+      <PendingProposalsCard />
 
       {activeSession ? (
         <section aria-label="Treino em andamento">

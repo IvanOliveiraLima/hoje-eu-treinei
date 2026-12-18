@@ -1,5 +1,6 @@
 /**
- * Gateway de integração com IA (Fase 1: leitura) — lógica pura.
+ * Gateway de integração com IA (Fase 1: leitura; Fase 2: propostas
+ * de ficha com aprovação no app) — lógica pura.
  *
  * Este módulo não conhece Deno nem rede: recebe uma requisição já
  * normalizada e um chamador de RPC injetado. O `index.ts` adapta o
@@ -57,6 +58,8 @@ interface ToolDefinition {
   name: string
   description: string
   rpc: string
+  /** Escopo exigido no banco e registrado na auditoria de rejeição. */
+  scope: 'read' | 'propose'
   inputSchema: Record<string, unknown>
   /** Converte argumentos validados nos parâmetros da RPC. */
   toParams: (args: Record<string, unknown>) => Record<string, unknown>
@@ -137,6 +140,34 @@ function optionalInt(
   return parsed
 }
 
+function optionalText(
+  args: Record<string, unknown>,
+  key: string,
+  maxLength: number,
+): string | null {
+  const value = optionalString(args, key)
+  if (value !== null && value.trim().length > maxLength) {
+    throw new GatewayError(
+      'HET_VALIDATION',
+      `O parâmetro "${key}" passa de ${maxLength} caracteres.`,
+    )
+  }
+  return value?.trim() ? value.trim() : null
+}
+
+function requiredPlanPayload(
+  args: Record<string, unknown>,
+): Record<string, unknown> {
+  const value = args.payload
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) {
+    throw new GatewayError(
+      'HET_VALIDATION',
+      'O parâmetro "payload" é obrigatório e deve ser o objeto da ficha no formato de importação (formatVersion 1). Markdown não é aceito no gateway: converta para o JSON do formato ou peça ao usuário para colar o Markdown em Fichas → Importar.',
+    )
+  }
+  return value as Record<string, unknown>
+}
+
 const dateProperty = { type: 'string', pattern: '^\\d{4}-\\d{2}-\\d{2}$' }
 const uuidProperty = { type: 'string', format: 'uuid' }
 const limitProperty = { type: 'integer', minimum: 1, maximum: 100 }
@@ -160,6 +191,7 @@ export const TOOLS: ToolDefinition[] = [
     description:
       'Resumo do usuário: nome, timezone, ficha ativa, último treino concluído, peso atual e totais. Comece por aqui.',
     rpc: 'ai_profile_summary',
+    scope: 'read',
     inputSchema: objectSchema({}),
     toParams: () => ({}),
   },
@@ -168,6 +200,7 @@ export const TOOLS: ToolDefinition[] = [
     description:
       'Lista as fichas de treino (ativas e arquivadas) com versão atual e divisões, sem a prescrição completa.',
     rpc: 'ai_list_plans',
+    scope: 'read',
     inputSchema: objectSchema({
       status: { type: 'string', enum: ['active', 'archived'] },
     }),
@@ -178,6 +211,7 @@ export const TOOLS: ToolDefinition[] = [
     description:
       'Uma ficha na versão atual, com divisões, exercícios prescritos, séries/reps/descanso/RIR e alternativas.',
     rpc: 'ai_get_plan',
+    scope: 'read',
     inputSchema: objectSchema({ plan_id: uuidProperty }, ['plan_id']),
     toParams: (args) => ({ p_plan_id: requiredUuid(args, 'plan_id') }),
   },
@@ -186,6 +220,7 @@ export const TOOLS: ToolDefinition[] = [
     description:
       'Sessões de treino com filtros de data (YYYY-MM-DD) e status; resumo por sessão, sem as séries. Padrão: só concluídas, 20 por página.',
     rpc: 'ai_list_sessions',
+    scope: 'read',
     inputSchema: objectSchema({
       from: dateProperty,
       to: dateProperty,
@@ -208,6 +243,7 @@ export const TOOLS: ToolDefinition[] = [
     name: 'get_session',
     description: 'Uma sessão com exercícios e séries registradas.',
     rpc: 'ai_get_session',
+    scope: 'read',
     inputSchema: objectSchema({ session_id: uuidProperty }, ['session_id']),
     toParams: (args) => ({
       p_session_id: requiredUuid(args, 'session_id'),
@@ -218,6 +254,7 @@ export const TOOLS: ToolDefinition[] = [
     description:
       'Evolução de um exercício (por nome ou id): pontos recentes por sessão concluída (carga máxima, volume, 1RM estimado) e recordes do histórico.',
     rpc: 'ai_exercise_evolution',
+    scope: 'read',
     inputSchema: objectSchema({
       exercise: { type: 'string' },
       exercise_id: uuidProperty,
@@ -234,6 +271,7 @@ export const TOOLS: ToolDefinition[] = [
     description:
       'Medidas corporais por tipo (weight, arm_right, waist...) e período, mais recentes primeiro.',
     rpc: 'ai_list_measurements',
+    scope: 'read',
     inputSchema: objectSchema({
       type: { type: 'string' },
       from: dateProperty,
@@ -254,6 +292,7 @@ export const TOOLS: ToolDefinition[] = [
     description:
       'Atividades avulsas (corrida, Just Dance, ciclismo...) por período.',
     rpc: 'ai_list_activities',
+    scope: 'read',
     inputSchema: objectSchema({
       from: dateProperty,
       to: dateProperty,
@@ -272,9 +311,52 @@ export const TOOLS: ToolDefinition[] = [
     description:
       'Resumo da semana (segunda a domingo) vs. semana anterior: treinos concluídos, volume, atividades e peso. Ideal para check-in semanal. week_start opcional (qualquer data da semana desejada).',
     rpc: 'ai_weekly_summary',
+    scope: 'read',
     inputSchema: objectSchema({ week_start: dateProperty }),
     toParams: (args) => ({
       p_week_start: optionalDate(args, 'week_start'),
+    }),
+  },
+  {
+    name: 'propose_plan',
+    description:
+      'Propõe uma ficha nova ou uma nova versão de uma ficha existente (target_plan_id) para o usuário aprovar no app. Não altera nada direto: a proposta nasce pendente e aparece em card na Home e em Fichas. payload é a ficha inteira no formato de importação JSON (formatVersion 1: name, goal, notes, workouts[{code,name,focus,notes,exercises[{exercise,alternatives,groupKey,sets,repsMin,repsMax,durationSeconds,restSeconds,targetRir,notes}]}]). Markdown não é aceito aqui. Exige escopo propose. Máximo de 5 propostas pendentes por usuário; expiram em 30 dias.',
+    rpc: 'ai_propose_plan',
+    scope: 'propose',
+    inputSchema: objectSchema(
+      {
+        payload: {
+          type: 'object',
+          description:
+            'Ficha completa no formato de importação formatVersion 1.',
+          additionalProperties: true,
+        },
+        title: { type: 'string', maxLength: 120 },
+        summary: { type: 'string', maxLength: 500 },
+        rationale: { type: 'string', maxLength: 2000 },
+        target_plan_id: uuidProperty,
+      },
+      ['payload'],
+    ),
+    toParams: (args) => ({
+      p_payload: requiredPlanPayload(args),
+      p_title: optionalText(args, 'title', 120),
+      p_summary: optionalText(args, 'summary', 500),
+      p_rationale: optionalText(args, 'rationale', 2000),
+      p_target_plan_id: optionalUuid(args, 'target_plan_id'),
+    }),
+  },
+  {
+    name: 'list_my_proposals',
+    description:
+      'Propostas de ficha do usuário e seus status (pending/approved/rejected/expired), para saber o desfecho do que você propôs. Exige escopo propose.',
+    rpc: 'ai_list_my_proposals',
+    scope: 'propose',
+    inputSchema: objectSchema({
+      limit: { type: 'integer', minimum: 1, maximum: 50 },
+    }),
+    toParams: (args) => ({
+      p_limit: optionalInt(args, 'limit') ?? 20,
     }),
   },
 ]
@@ -365,12 +447,31 @@ function normalizePath(rawPath: string): string {
 interface RestRoute {
   tool: ToolDefinition
   args: Record<string, unknown>
+  /** POST /v1/proposals lê os argumentos do corpo JSON. */
+  fromBody?: boolean
 }
 
 function matchRestRoute(
+  method: string,
   pathname: string,
   searchParams: URLSearchParams,
 ): RestRoute | null {
+  if (pathname === '/v1/proposals') {
+    if (method === 'GET') {
+      const query: Record<string, unknown> = {}
+      for (const [key, value] of searchParams) query[key] = value
+      return { tool: TOOL_BY_NAME.get('list_my_proposals')!, args: query }
+    }
+    if (method === 'POST') {
+      return {
+        tool: TOOL_BY_NAME.get('propose_plan')!,
+        args: {},
+        fromBody: true,
+      }
+    }
+    return null
+  }
+  if (method !== 'GET') return null
   const query: Record<string, unknown> = {}
   for (const [key, value] of searchParams) query[key] = value
 
@@ -432,6 +533,7 @@ export function createGatewayHandler(rpc: RpcCaller) {
   async function recordRejected(
     tokenHash: string,
     tool: string,
+    scope: 'read' | 'propose',
     error: GatewayError,
   ) {
     const status =
@@ -448,6 +550,7 @@ export function createGatewayHandler(rpc: RpcCaller) {
         p_token_hash: tokenHash,
         p_tool: tool,
         p_status: status,
+        p_scope: scope,
       })
     } catch {
       // Auditoria de rejeição é best-effort: nunca mascara o erro real.
@@ -465,14 +568,14 @@ export function createGatewayHandler(rpc: RpcCaller) {
     } catch (caught) {
       const error =
         caught instanceof GatewayError ? caught : errorFromRpc(caught)
-      await recordRejected(tokenHash, tool.name, error)
+      await recordRejected(tokenHash, tool.name, tool.scope, error)
       throw error
     }
     try {
       return await rpc(tool.rpc, { p_token_hash: tokenHash, ...params })
     } catch (caught) {
       const error = errorFromRpc(caught)
-      await recordRejected(tokenHash, tool.name, error)
+      await recordRejected(tokenHash, tool.name, tool.scope, error)
       throw error
     }
   }
@@ -528,25 +631,68 @@ export function createGatewayHandler(rpc: RpcCaller) {
     pathname: string,
     searchParams: URLSearchParams,
   ): Promise<GatewayResponse> {
-    if (request.method !== 'GET') {
-      return jsonResponse(405, {
-        error: {
-          code: 'HET_VALIDATION',
-          message: 'Método não suportado nesta rota (use GET).',
-        },
-      })
-    }
-    const route = matchRestRoute(pathname, searchParams)
+    const route = matchRestRoute(request.method, pathname, searchParams)
     if (!route) {
+      const knownPath =
+        pathname === '/v1/proposals' ||
+        matchRestRoute('GET', pathname, searchParams) !== null
+      if (knownPath) {
+        return jsonResponse(405, {
+          error: {
+            code: 'HET_VALIDATION',
+            message:
+              pathname === '/v1/proposals'
+                ? 'Método não suportado nesta rota (use GET ou POST).'
+                : 'Método não suportado nesta rota (use GET).',
+          },
+        })
+      }
       return errorResponse(
         new GatewayError('HET_NOT_FOUND', 'Rota não encontrada.'),
       )
     }
     const auth = await authenticate(request)
     if (!('tokenHash' in auth)) return auth
+    let args = route.args
+    if (route.fromBody) {
+      let parsed: unknown
+      try {
+        parsed = JSON.parse(request.body ?? '')
+      } catch {
+        const error = new GatewayError(
+          'HET_VALIDATION',
+          'Corpo da requisição deve ser JSON válido com payload, title, summary, rationale e target_plan_id opcional.',
+        )
+        await recordRejected(
+          auth.tokenHash,
+          route.tool.name,
+          route.tool.scope,
+          error,
+        )
+        return errorResponse(error)
+      }
+      if (
+        typeof parsed !== 'object' ||
+        parsed === null ||
+        Array.isArray(parsed)
+      ) {
+        const error = new GatewayError(
+          'HET_VALIDATION',
+          'Corpo da requisição deve ser um objeto JSON com payload, title, summary, rationale e target_plan_id opcional.',
+        )
+        await recordRejected(
+          auth.tokenHash,
+          route.tool.name,
+          route.tool.scope,
+          error,
+        )
+        return errorResponse(error)
+      }
+      args = parsed as Record<string, unknown>
+    }
     try {
-      const data = await callTool(auth.tokenHash, route.tool, route.args)
-      return jsonResponse(200, data)
+      const data = await callTool(auth.tokenHash, route.tool, args)
+      return jsonResponse(route.fromBody ? 201 : 200, data)
     } catch (caught) {
       const error =
         caught instanceof GatewayError ? caught : errorFromRpc(caught)
@@ -635,7 +781,7 @@ export function createGatewayHandler(rpc: RpcCaller) {
         capabilities: { tools: {} },
         serverInfo: { name: 'hoje-eu-treinei', version: '0.1.0' },
         instructions:
-          'Dados de treino do usuário no HojeEuTreinei (somente leitura nesta fase). Comece por get_profile_summary ou weekly_summary. Datas são locais (YYYY-MM-DD) no timezone do perfil.',
+          'Dados de treino do usuário no HojeEuTreinei. Leitura com escopo read; com escopo propose, propose_plan cria uma proposta de ficha para o usuário aprovar no app (nunca altera a ficha direto). Comece por get_profile_summary ou weekly_summary. Datas são locais (YYYY-MM-DD) no timezone do perfil.',
       })
     }
     if (method === 'ping') return jsonRpcResult(id, {})

@@ -3,25 +3,30 @@ import {
   History,
   Home,
   LogOut,
+  Ruler,
   Settings,
   Wifi,
   WifiOff,
 } from 'lucide-react'
 import { useEffect } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
-import { NavLink, Outlet, useNavigate } from 'react-router-dom'
+import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom'
 import { Button } from '../components/ui/button'
+import { buttonVariants } from '../components/ui/button-variants'
 import { useAuth } from '../features/auth/auth-context'
 import { RestTimerProvider } from '../features/sessions/rest-timer'
 import { flushPendingMutations } from '../features/sessions/sync'
 import { useOnlineStatus } from '../hooks/useOnlineStatus'
 import { cn } from '../lib/utils'
 
+// Medidas é tela de uso frequente e fica na barra inferior; Ajustes
+// (engrenagem) sobe para a barra superior, entre o selo online/offline
+// e o botão de sair — pedido do Ivan em 2026-12-18.
 const navItems = [
   { to: '/', label: 'Início', icon: Home, end: true },
   { to: '/fichas', label: 'Fichas', icon: ClipboardList, end: false },
   { to: '/historico', label: 'Histórico', icon: History, end: false },
-  { to: '/configuracoes', label: 'Ajustes', icon: Settings, end: false },
+  { to: '/medidas', label: 'Medidas', icon: Ruler, end: false },
 ]
 
 export function AppLayout() {
@@ -99,9 +104,21 @@ export function AppLayout() {
                 )}
                 {online ? 'Online' : 'Offline'}
               </span>
+              <Link
+                to="/configuracoes"
+                className={cn(
+                  buttonVariants({ variant: 'ghost', size: 'icon' }),
+                  'size-11',
+                )}
+                aria-label="Ajustes"
+                title="Ajustes"
+              >
+                <Settings />
+              </Link>
               <Button
                 variant="ghost"
                 size="icon"
+                className="size-11"
                 onClick={() => void onSignOut()}
                 aria-label="Sair"
                 title="Sair"

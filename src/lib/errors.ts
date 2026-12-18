@@ -12,12 +12,14 @@ export function friendlySupabaseError(error: unknown): string {
         : ''
 
   // Exceções das RPCs do projeto (import_workout_plan etc.) já são pt-BR.
+  // Prefixo HET_* é do gateway de IA; na tela ele não aparece.
+  const withoutPrefix = message.replace(/^HET_[A-Z_]+:\s*/, '')
   if (
-    /não autenticado|precisa de|não suportada|repetidos|não encontrado|vazio|arquivada|inválido/i.test(
-      message,
+    /não autenticado|precisa de|não suportada|repetidos|não encontrad|vazio|arquivad|inválid|proposta|expirou|é preciso estar logado/i.test(
+      withoutPrefix,
     )
   ) {
-    return message
+    return withoutPrefix
   }
   if (/jwt|token.*expired|session/i.test(message)) {
     return 'Sua sessão expirou. Faça login de novo.'

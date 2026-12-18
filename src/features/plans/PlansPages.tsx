@@ -22,6 +22,7 @@ import {
 } from '../../components/ui/card'
 import { FieldError, Textarea } from '../../components/ui/input'
 import { friendlySupabaseError } from '../../lib/errors'
+import { PendingProposalsCard } from '../ai-integration/ProposalPages'
 import { ExportPlanButton } from '../export/ExportPlanButton'
 import { StartWorkoutButton } from '../sessions/StartWorkoutButton'
 import { cn } from '../../lib/utils'
@@ -126,6 +127,8 @@ export function PlansPage() {
           </div>
         }
       />
+
+      <PendingProposalsCard />
 
       {isLoading && <LoadingCard label="Carregando suas fichas…" />}
       {error && <ErrorCard error={error} onRetry={() => void refetch()} />}

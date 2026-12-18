@@ -11,7 +11,7 @@ export interface ScopeOption {
   scope: ApiScope
   label: string
   description: string
-  /** Fase 1: só leitura. Propor/registrar chegam nas fases 2/3. */
+  /** Leitura e propor disponíveis; registrar chega na Fase 3. */
   available: boolean
 }
 
@@ -27,8 +27,8 @@ export const SCOPE_OPTIONS: ScopeOption[] = [
     scope: 'propose',
     label: 'Propor ficha',
     description:
-      'O agente propõe uma ficha nova ou nova versão para você aprovar no app. Em breve.',
-    available: false,
+      'O agente propõe uma ficha nova ou nova versão para você aprovar no app (card na Home e em Fichas). Inclui a leitura.',
+    available: true,
   },
   {
     scope: 'write_logs',
@@ -70,7 +70,7 @@ export function connectionInstructions(
   token: string = TOKEN_PLACEHOLDER,
 ): string {
   return [
-    'HojeEuTreinei — integração com IA (somente leitura)',
+    'HojeEuTreinei — integração com IA (leitura; propor ficha se o token tiver o escopo propose)',
     '',
     `Endpoint MCP (Streamable HTTP): ${urls.mcpUrl}`,
     `Header de autenticação: Authorization: Bearer ${token}`,
