@@ -8,7 +8,9 @@ visuais e relatórios. A ponte manual de hoje — exportar JSON/CSV
 agente acessar direto, com permissão do usuário, sem copiar e colar
 arquivo.
 
-Decisões já tomadas:
+## Decisões (2026-12-18)
+
+Decisões tomadas com o Ivan em 2026-12-18:
 
 - **Token pessoal com escopos, revogável**, gerado pelo usuário em
   Ajustes.
@@ -16,6 +18,15 @@ Decisões já tomadas:
 - **O agente não altera a ficha direto.** Ele cria uma _proposta_
   (rascunho) e o usuário aprova ou recusa no app. Leitura é livre
   com o token; escrita em ficha passa pelo ok do usuário.
+- **Token sem expiração por padrão**; o usuário revoga manualmente
+  quando quiser. `expires_at` continua opcional no modelo, mas a
+  UX de criação não exige validade.
+- **Proposta pendente aparece em card na Home e na tela de
+  Fichas** (além de Ajustes), para não ficar esquecida.
+- **`write_logs` entra**: o agente pode registrar atividade avulsa
+  e medida corporal, com escopo próprio e marcação de origem.
+- **Vários tokens por usuário, um por agente**, com escopos
+  distintos — revogar um não afeta os outros.
 
 ## Objetivos e não-objetivos
 
@@ -96,8 +107,8 @@ v1, **token pessoal estático** via `Authorization: Bearer het_...`:
 clientes MCP aceitam headers customizados na configuração do
 servidor, e o usuário cola o token uma vez. Limite assumido: quem
 tem o token age com os escopos dele até revogar — por isso escopo
-mínimo por padrão, expiração opcional e revogação imediata (ver
-Segurança). **OAuth 2.1 entra como evolução (fase 3)**, quando
+mínimo por padrão e revogação imediata (ver Segurança); por
+decisão de 2026-12-18 o token não expira por padrão. **OAuth 2.1 entra como evolução (fase 3)**, quando
 houver usuários além do Ivan ou clientes que não aceitem header
 customizado.
 
@@ -109,18 +120,18 @@ Ajustes). O agente nunca acessa as tabelas direto: só via gateway.
 
 ### `api_tokens`
 
-| Campo          | Descrição                                                 |
-| -------------- | --------------------------------------------------------- |
-| `id`           | UUID                                                      |
-| `user_id`      | Dono do token                                             |
-| `name`         | Rótulo do usuário (ex.: "Muse", "agente do notebook")     |
-| `token_hash`   | SHA-256 do token — **o token em claro nunca é gravado**   |
-| `prefix`       | Prefixo visível para identificar (ex.: `het_a1b2…`)       |
-| `scopes`       | `text[]` — subconjunto de `read`, `propose`, `write_logs` |
-| `created_at`   | Criação                                                   |
-| `last_used_at` | Último uso (atualizado pelo gateway)                      |
-| `expires_at`   | Opcional; nulo = sem validade                             |
-| `revoked_at`   | Revogação; preenchido = token morto, sem apagar a linha   |
+| Campo          | Descrição                                                   |
+| -------------- | ----------------------------------------------------------- |
+| `id`           | UUID                                                        |
+| `user_id`      | Dono do token                                               |
+| `name`         | Rótulo do usuário (ex.: "Muse", "agente do notebook")       |
+| `token_hash`   | SHA-256 do token — **o token em claro nunca é gravado**     |
+| `prefix`       | Prefixo visível para identificar (ex.: `het_a1b2…`)         |
+| `scopes`       | `text[]` — subconjunto de `read`, `propose`, `write_logs`   |
+| `created_at`   | Criação                                                     |
+| `last_used_at` | Último uso (atualizado pelo gateway)                        |
+| `expires_at`   | Opcional; nulo = sem expiração (padrão, decisão 2026-12-18) |
+| `revoked_at`   | Revogação; preenchido = token morto, sem apagar a linha     |
 
 RLS: o dono lista/cria/revoga os próprios, mas `token_hash` nunca
 sai do banco para o front (select sem essa coluna, via view ou
@@ -225,8 +236,9 @@ Convenções:
    `exercise_evolution`) e chama `propose_plan` com a ficha completa
    proposta (não um patch: o payload é a ficha inteira no formato
    de importação, como na edição manual que gera nova versão).
-2. A proposta nasce `pending` e aparece no app: badge na home e
-   seção em Ajustes → Integração com IA.
+2. A proposta nasce `pending` e aparece no app em **card na Home
+   e na tela de Fichas** (decisão de 2026-12-18), além da seção em
+   Ajustes → Integração com IA.
 3. O usuário abre a proposta e vê título, resumo, justificativa do
    agente e um **diff legível** contra a versão atual da ficha
    alvo: divisões e exercícios adicionados/removidos, prescrição
@@ -252,7 +264,9 @@ proposto) — função pura, testável, sem migration.
   de guardar como senha. Depois, só o prefixo identifica o token.
 - Revogação imediata (o gateway valida a cada chamada; sem cache
   de token válido além da requisição).
-- Expiração opcional na criação (ex.: 30/90/365 dias ou nunca).
+- **Sem expiração por padrão** (decisão de 2026-12-18): o usuário
+  revoga manualmente quando quiser. `expires_at` segue opcional
+  no modelo para quem quiser validade, mas a UX não a exige.
 - **Rate limit por token** (ex.: 60 req/min, 1.000/dia — folga para
   agente, trava para abuso), aplicado no gateway e registrado no
   audit log quando estourar.
@@ -267,16 +281,20 @@ proposto) — função pura, testável, sem migration.
 
 Nova seção na tela de Ajustes:
 
-- **Criar token**: nome, escopos (checkboxes com explicação de uma
-  linha cada; `read` pré-marcado), validade opcional. Ao criar,
+- **Criar token**: nome (um token por agente — vários por usuário,
+  com escopos distintos), escopos (checkboxes com explicação de
+  uma linha cada; `read` pré-marcado) e **sem validade exigida**
+  (token não expira por padrão; revogação é manual). Ao criar,
   mostra o token uma vez + **instruções de conexão prontas para
   copiar**: URL do endpoint MCP, header `Authorization` e um
   exemplo de configuração genérico.
 - **Tokens existentes**: nome, prefixo, escopos, criado em, último
-  uso, validade e botão **Revogar** (com confirmação).
+  uso e botão **Revogar** (com confirmação). Vários tokens
+  coexistem, um por agente.
 - **Propostas pendentes**: lista com badge; tocar abre a tela de
-  revisão com diff, aprovar e recusar. Badge também na home
-  quando houver proposta esperando.
+  revisão com diff, aprovar e recusar. Card de proposta pendente
+  também na **Home** e na **tela de Fichas** (decisão de
+  2026-12-18), sumindo após a decisão.
 - **Últimas chamadas**: resumo do audit log (ferramenta, quando,
   ok/erro), para o usuário enxergar o que o agente fez.
 
@@ -296,9 +314,10 @@ usuários); audit log registrando sem payload.
 
 ### Fase 2 — Propostas com aprovação no app
 
-Escopo `propose`, `propose_plan`/`list_my_proposals`, tela de
-revisão com diff, aprovação materializando via RPC existente com
-origem registrada, expiração de 30 dias.
+Escopo `propose`, `propose_plan`/`list_my_proposals`, card de
+proposta pendente na Home e na tela de Fichas, tela de revisão
+com diff, aprovação materializando via RPC existente com origem
+registrada, expiração de 30 dias.
 
 Aceite: agente propõe nova versão da ficha atual em Markdown;
 usuário vê o diff, aprova e a ficha ganha a versão seguinte sem
@@ -307,8 +326,10 @@ rejeitada na criação com erros legíveis para o agente.
 
 ### Fase 3 — Escrita de registros + OAuth
 
-Escopo `write_logs` (atividade/medida com marcação de origem) e
-OAuth 2.1 conforme a spec MCP, mantendo token pessoal como opção.
+Escopo `write_logs` — confirmado na decisão de 2026-12-18:
+agente registra atividade/medida com escopo próprio e marcação
+de origem — e OAuth 2.1 conforme a spec MCP, mantendo token
+pessoal como opção.
 
 Aceite: agente registra uma atividade e ela aparece no Histórico
 marcada como vinda dele; cliente MCP com OAuth conecta sem token
@@ -326,22 +347,7 @@ colado à mão.
   direito, e as instruções de conexão devem ser testadas com o
   cliente real do Ivan na fase 1.
 - **Token vazado** age com os escopos dele: mitigado por escopo
-  mínimo, expiração, revogação e audit log — mas é o risco que
+  mínimo, revogação e audit log — mas é o risco que
   justifica proposta com aprovação em vez de escrita direta.
 - **Payload de proposta grande/errado**: validação pelo schema
   existente antes de gravar e limite de tamanho no gateway.
-
-## Perguntas abertas
-
-1. **Validade padrão do token**: sem expiração (revoga quando
-   quiser) ou validade padrão de 90 dias com renovação manual?
-2. **Aprovação de proposta** só em Ajustes ou também com atalho na
-   home (badge + card "proposta esperando")? O desenho prevê os
-   dois; confirmar se o card na home não polui.
-3. **`write_logs` entra mesmo** (agente registrando atividade/
-   medida por você) ou leitura + proposta já bastam e registro
-   continua só manual no app?
-4. **Um token por agente ou um token só** para tudo? O desenho
-   suporta vários com escopos distintos (ex.: um `read` para
-   check-in, um `propose` separado) — vale a complexidade na tela
-   ou simplifica para um token por usuário na v1?
