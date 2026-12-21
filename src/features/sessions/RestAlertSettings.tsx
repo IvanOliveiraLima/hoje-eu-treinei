@@ -147,9 +147,9 @@ export function RestAlertSettings() {
               notificação está bloqueada e o app não consegue reabrir o pedido.
               Para destravar: no Chrome, toque no cadeado ao lado do endereço →
               Configurações do site → Notificações → Permitir. No app instalado,
-              abra as configurações do Android → Apps → HojeEuTreinei (ou
-              Chrome) → Notificações → permitir. Depois volte aqui: o card
-              atualiza sozinho.
+              abra as configurações do Android → Apps → Meu Muque (ou Chrome) →
+              Notificações → permitir. Depois volte aqui: o card atualiza
+              sozinho.
             </p>
           )}
           {permission === 'unsupported' && (
@@ -163,9 +163,8 @@ export function RestAlertSettings() {
             <MoonStar className="mr-1 inline size-4 align-text-bottom" />
             Celular no modo silencioso ou Não perturbe? O Android pode suprimir
             a vibração e o som do aviso — e nenhum site consegue contornar isso.
-            Durante o treino, use o modo vibração ou crie uma exceção para o
-            HojeEuTreinei (ou o Chrome) nas configurações do Não perturbe do
-            aparelho.
+            Durante o treino, use o modo vibração ou crie uma exceção para o Meu
+            Muque (ou o Chrome) nas configurações do Não perturbe do aparelho.
           </p>
         </CardContent>
       </Card>

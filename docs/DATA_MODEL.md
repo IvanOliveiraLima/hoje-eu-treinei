@@ -1,4 +1,4 @@
-# Modelo de dados — HojeEuTreinei
+# Modelo de dados — Meu Muque
 
 Fonte da verdade executável: as migrations em `supabase/migrations/`
 (`0001_initial_schema.sql` com o schema,

@@ -97,5 +97,5 @@ export function planExportFileName(
   planName: string,
   localDate: string,
 ): string {
-  return `hoje-eu-treinei-ficha-${slugifyPlanName(planName)}-${localDate}.json`
+  return `meu-muque-ficha-${slugifyPlanName(planName)}-${localDate}.json`
 }

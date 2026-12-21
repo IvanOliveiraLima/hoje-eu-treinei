@@ -1009,7 +1009,7 @@ function SessionEditor({
               💪
             </span>
             <CardTitle className="text-2xl">
-              {retroactive ? 'Treino registrado' : 'Hoje eu treinei'}
+              {retroactive ? 'Treino registrado' : 'Muque feito'}
             </CardTitle>
             <CardDescription>
               {detail.workoutCode ? `${detail.workoutCode} — ` : ''}
@@ -1267,7 +1267,7 @@ function SessionEditor({
                   >
                     {retroactive
                       ? 'Confirmar registro 💪'
-                      : 'Confirmar: hoje eu treinei 💪'}
+                      : 'Confirmar: muque feito 💪'}
                   </Button>
                   <Button
                     variant="outline"

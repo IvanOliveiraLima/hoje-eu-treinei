@@ -36,7 +36,7 @@ export interface SessionSnapshot {
   updatedAt: number
 }
 
-export class HojeEuTreineiDb extends Dexie {
+export class MeuMuqueDb extends Dexie {
   pendingMutations!: EntityTable<PendingMutation, 'id'>
   sessionSnapshots!: EntityTable<SessionSnapshot, 'sessionId'>
 
@@ -52,4 +52,4 @@ export class HojeEuTreineiDb extends Dexie {
   }
 }
 
-export const db = new HojeEuTreineiDb()
+export const db = new MeuMuqueDb()

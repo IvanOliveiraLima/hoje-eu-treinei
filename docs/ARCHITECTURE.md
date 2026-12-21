@@ -1,4 +1,4 @@
-# Arquitetura — HojeEuTreinei
+# Arquitetura — Meu Muque
 
 Registro das decisões do MVP e dos porquês. O modelo de dados em si está
 em [`DATA_MODEL.md`](DATA_MODEL.md).

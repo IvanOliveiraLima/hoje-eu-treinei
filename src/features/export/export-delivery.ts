@@ -45,7 +45,7 @@ export async function deliverFiles(
     navigator.canShare({ files: shareFiles })
   ) {
     try {
-      await navigator.share({ files: shareFiles, title: 'HojeEuTreinei' })
+      await navigator.share({ files: shareFiles, title: 'Meu Muque' })
       return 'shared'
     } catch (error) {
       if (error instanceof DOMException && error.name === 'AbortError') {

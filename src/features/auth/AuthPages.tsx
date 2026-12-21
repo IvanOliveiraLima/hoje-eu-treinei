@@ -37,7 +37,7 @@ function AuthShell({
       <header className="flex items-center gap-3">
         <img src="/icon.svg" alt="" className="size-11 rounded-xl" />
         <div>
-          <p className="text-xl font-bold tracking-tight">HojeEuTreinei</p>
+          <p className="text-xl font-bold tracking-tight">Meu Muque</p>
           <p className="text-sm text-muted-foreground">
             Suas fichas e treinos, no seu bolso.
           </p>

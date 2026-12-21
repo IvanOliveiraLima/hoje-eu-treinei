@@ -182,7 +182,7 @@ describe('gateway MCP', () => {
     expect(response.status).toBe(200)
     const payload = JSON.parse(response.body)
     expect(payload.result.protocolVersion).toBe('2025-06-18')
-    expect(payload.result.serverInfo.name).toBe('hoje-eu-treinei')
+    expect(payload.result.serverInfo.name).toBe('meu-muque')
   })
 
   it('tools/list lista as ferramentas de leitura, proposta e registro com schema', async () => {

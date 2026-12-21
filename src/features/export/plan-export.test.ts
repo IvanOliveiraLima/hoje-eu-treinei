@@ -192,14 +192,14 @@ describe('nome do arquivo da ficha', () => {
       'hipertrofia-a-b-readaptacao',
     )
     expect(planExportFileName('Hipertrofia A/B', '2026-12-18')).toBe(
-      'hoje-eu-treinei-ficha-hipertrofia-a-b-2026-12-18.json',
+      'meu-muque-ficha-hipertrofia-a-b-2026-12-18.json',
     )
   })
 
   it('nome só de símbolos cai para "ficha"', () => {
     expect(slugifyPlanName('💪💪')).toBe('ficha')
     expect(planExportFileName('💪', '2026-12-18')).toBe(
-      'hoje-eu-treinei-ficha-ficha-2026-12-18.json',
+      'meu-muque-ficha-ficha-2026-12-18.json',
     )
   })
 })

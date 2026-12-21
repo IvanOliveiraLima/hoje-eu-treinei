@@ -251,13 +251,13 @@ export type ExportKind = 'backup' | 'treinos' | 'medidas' | 'atividades'
 export function exportFileName(kind: ExportKind, localDate: string): string {
   switch (kind) {
     case 'backup':
-      return `hoje-eu-treinei-backup-${localDate}.json`
+      return `meu-muque-backup-${localDate}.json`
     case 'treinos':
-      return `hoje-eu-treinei-treinos-${localDate}.csv`
+      return `meu-muque-treinos-${localDate}.csv`
     case 'medidas':
-      return `hoje-eu-treinei-medidas-${localDate}.csv`
+      return `meu-muque-medidas-${localDate}.csv`
     case 'atividades':
-      return `hoje-eu-treinei-atividades-${localDate}.csv`
+      return `meu-muque-atividades-${localDate}.csv`
   }
 }
 

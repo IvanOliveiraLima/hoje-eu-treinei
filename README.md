@@ -1,4 +1,6 @@
-# HojeEuTreinei
+# Meu Muque
+
+> Antes chamado **HojeEuTreinei** (renomeado em 2026-12-20). O repositório, o domínio e o projeto Supabase mantêm o slug antigo por baixo.
 
 PWA pessoal de registro de treinos: guardar fichas, registrar cada sessão
 (carga, repetições e RIR por série), acompanhar histórico e evolução —
@@ -256,7 +258,7 @@ Limitações honestas da plataforma:
   bloqueada, o app não consegue reabrir o pedido: é preciso
   destravar nas configurações do site no Chrome (cadeado →
   Configurações do site → Notificações → Permitir) ou, no app
-  instalado, em Configurações do Android → Apps → HojeEuTreinei (ou
+  instalado, em Configurações do Android → Apps → Meu Muque (ou
   Chrome) → Notificações.
 - **Modo silencioso / Não perturbe suprime o aviso.** Com o aparelho
   no silencioso, o Android pode não vibrar nem tocar a notificação do

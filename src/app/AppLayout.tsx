@@ -79,9 +79,7 @@ export function AppLayout() {
                 className="size-9 shrink-0 rounded-lg"
               />
               <div className="min-w-0">
-                <p className="truncate font-bold tracking-tight">
-                  HojeEuTreinei
-                </p>
+                <p className="truncate font-bold tracking-tight">Meu Muque</p>
                 {user?.email && (
                   <p className="truncate text-xs text-muted-foreground">
                     {user.email}

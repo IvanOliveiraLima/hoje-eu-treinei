@@ -18,7 +18,7 @@ e cai para download quando não permite.
 
 ## Backup completo (JSON)
 
-Arquivo `hoje-eu-treinei-backup-AAAA-MM-DD.json` (data local do
+Arquivo `meu-muque-backup-AAAA-MM-DD.json` (data local do
 aparelho), com todos os dados do usuário. Estrutura (versão 1):
 
 ```jsonc
@@ -113,11 +113,11 @@ decimal com vírgula, cabeçalhos em português e escape padrão de CSV
 (aspas duplicadas, campo entre aspas quando contém `;`, `"` ou quebra
 de linha).
 
-| Arquivo                                     | Conteúdo                                                                                      |
-| ------------------------------------------- | --------------------------------------------------------------------------------------------- |
-| `hoje-eu-treinei-treinos-AAAA-MM-DD.csv`    | Uma linha por série registrada (todas as sessões, inclusive canceladas, com coluna de status) |
-| `hoje-eu-treinei-medidas-AAAA-MM-DD.csv`    | Uma linha por medida (data, medida, valor, unidade)                                           |
-| `hoje-eu-treinei-atividades-AAAA-MM-DD.csv` | Uma linha por atividade avulsa                                                                |
+| Arquivo                               | Conteúdo                                                                                      |
+| ------------------------------------- | --------------------------------------------------------------------------------------------- |
+| `meu-muque-treinos-AAAA-MM-DD.csv`    | Uma linha por série registrada (todas as sessões, inclusive canceladas, com coluna de status) |
+| `meu-muque-medidas-AAAA-MM-DD.csv`    | Uma linha por medida (data, medida, valor, unidade)                                           |
+| `meu-muque-atividades-AAAA-MM-DD.csv` | Uma linha por atividade avulsa                                                                |
 
 "Exportar tudo (CSV)" gera os três de uma vez (compartilhados juntos
 quando possível; no download, um a um). Não há zip de propósito:
@@ -126,7 +126,7 @@ nenhuma biblioteca nova só para empacotar três arquivos pequenos.
 ## Ficha individual (JSON reimportável)
 
 No detalhe de uma ficha, o botão **"Exportar ficha"** gera
-`hoje-eu-treinei-ficha-<slug-do-nome>-AAAA-MM-DD.json` com a **versão
+`meu-muque-ficha-<slug-do-nome>-AAAA-MM-DD.json` com a **versão
 atual** da ficha no formato de importação existente (`formatVersion:
 1`, o mesmo schema validado na tela de importar): nome, objetivo,
 notas da versão, divisões na ordem, prescrições (séries, reps ou

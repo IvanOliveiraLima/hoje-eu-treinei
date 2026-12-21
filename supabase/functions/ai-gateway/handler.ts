@@ -938,9 +938,9 @@ export function createGatewayHandler(rpc: RpcCaller) {
           ? requested
           : '2025-03-26',
         capabilities: { tools: {} },
-        serverInfo: { name: 'hoje-eu-treinei', version: '0.1.0' },
+        serverInfo: { name: 'meu-muque', version: '0.1.0' },
         instructions:
-          'Dados de treino do usuário no HojeEuTreinei. Leitura com escopo read; com escopo propose, propose_plan cria uma proposta de ficha para o usuário aprovar no app (nunca altera a ficha direto); com escopo write_logs, log_activity e log_measurements registram atividade e medidas marcados como vindos do agente (use client_request_id para retentar sem duplicar). Comece por get_profile_summary ou weekly_summary. Datas são locais (YYYY-MM-DD) no timezone do perfil.',
+          'Dados de treino do usuário no Meu Muque. Leitura com escopo read; com escopo propose, propose_plan cria uma proposta de ficha para o usuário aprovar no app (nunca altera a ficha direto); com escopo write_logs, log_activity e log_measurements registram atividade e medidas marcados como vindos do agente (use client_request_id para retentar sem duplicar). Comece por get_profile_summary ou weekly_summary. Datas são locais (YYYY-MM-DD) no timezone do perfil.',
       })
     }
     if (method === 'ping') return jsonRpcResult(id, {})

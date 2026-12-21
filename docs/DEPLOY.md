@@ -1,6 +1,6 @@
 # Deploy no Cloudflare Pages
 
-O HojeEuTreinei é publicado como site estático (SPA/PWA) no Cloudflare Pages,
+O Meu Muque é publicado como site estático (SPA/PWA) no Cloudflare Pages,
 conectado a este repositório do GitHub.
 
 ## Configuração do projeto Pages

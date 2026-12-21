@@ -1,6 +1,6 @@
 # Configuração do Supabase
 
-Passo a passo para criar o projeto remoto do HojeEuTreinei e aplicar o schema.
+Passo a passo para criar o projeto remoto do Meu Muque e aplicar o schema.
 
 ## 1. Criar o projeto
 

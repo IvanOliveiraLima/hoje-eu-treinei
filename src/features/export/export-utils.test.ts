@@ -251,16 +251,16 @@ const data: ExportData = {
 describe('nomes de arquivo', () => {
   it('usa a data local no nome', () => {
     expect(exportFileName('backup', '2026-12-18')).toBe(
-      'hoje-eu-treinei-backup-2026-12-18.json',
+      'meu-muque-backup-2026-12-18.json',
     )
     expect(exportFileName('treinos', '2026-12-18')).toBe(
-      'hoje-eu-treinei-treinos-2026-12-18.csv',
+      'meu-muque-treinos-2026-12-18.csv',
     )
     expect(exportFileName('medidas', '2026-12-18')).toBe(
-      'hoje-eu-treinei-medidas-2026-12-18.csv',
+      'meu-muque-medidas-2026-12-18.csv',
     )
     expect(exportFileName('atividades', '2026-12-18')).toBe(
-      'hoje-eu-treinei-atividades-2026-12-18.csv',
+      'meu-muque-atividades-2026-12-18.csv',
     )
   })
 })

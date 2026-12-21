@@ -70,7 +70,7 @@ export function connectionInstructions(
   token: string = TOKEN_PLACEHOLDER,
 ): string {
   return [
-    'HojeEuTreinei — integração com IA (leitura; propor ficha com o escopo propose; registrar atividade/medida com o escopo write_logs)',
+    'Meu Muque — integração com IA (leitura; propor ficha com o escopo propose; registrar atividade/medida com o escopo write_logs)',
     '',
     `Endpoint MCP (Streamable HTTP): ${urls.mcpUrl}`,
     `Header de autenticação: Authorization: Bearer ${token}`,
@@ -79,7 +79,7 @@ export function connectionInstructions(
     JSON.stringify(
       {
         mcpServers: {
-          'hoje-eu-treinei': {
+          'meu-muque': {
             url: urls.mcpUrl,
             headers: { Authorization: `Bearer ${token}` },
           },

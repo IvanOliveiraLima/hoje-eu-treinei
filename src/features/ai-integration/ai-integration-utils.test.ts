@@ -51,8 +51,8 @@ describe('connectionInstructions', () => {
         { url: string; headers: Record<string, string> }
       >
     }
-    expect(config.mcpServers['hoje-eu-treinei'].url).toBe(urls.mcpUrl)
-    expect(config.mcpServers['hoje-eu-treinei'].headers.Authorization).toBe(
+    expect(config.mcpServers['meu-muque'].url).toBe(urls.mcpUrl)
+    expect(config.mcpServers['meu-muque'].headers.Authorization).toBe(
       `Bearer ${token}`,
     )
   })

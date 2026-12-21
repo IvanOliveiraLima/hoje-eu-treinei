@@ -15,8 +15,8 @@ export default defineConfig({
       // meio de um treino.
       registerType: 'prompt',
       manifest: {
-        name: 'HojeEuTreinei',
-        short_name: 'HojeEuTreinei',
+        name: 'Meu Muque',
+        short_name: 'Meu Muque',
         description:
           'Registro pessoal de treinos: fichas, sessões, histórico e evolução.',
         lang: 'pt-BR',
